@@ -1,0 +1,39 @@
+#!/bin/sh
+
+if [ ! -e src ]; then echo "Not in source directory"; exit 1; fi
+if [ -e output ]; then rm -r output; fi
+if [ -e '/tmp/discographee' ]; then rm -r '/tmp/discographee'; fi
+
+set -e
+meson setup --prefix=/tmp/discographee -Ddevel=true . output
+meson compile -C output
+meson install -C output
+set +e
+
+# Register the desktop entry and icons in the user data directory so that the
+# icon resolves in the app and in the desktop environment's dock.
+datadir="$HOME/.local/share"
+for icon in \
+  "scalable/apps/com.hanggrian.Discographee.Devel.svg" \
+  "symbolic/apps/com.hanggrian.Discographee.Devel-symbolic.svg"
+do
+  install -Dm644 "/tmp/discographee/share/icons/hicolor/$icon" \
+    "$datadir/icons/hicolor/$icon"
+done
+install -Dm644 /tmp/discographee/share/applications/com.hanggrian.Discographee.Devel.desktop \
+  "$datadir/applications/com.hanggrian.Discographee.Devel.desktop"
+install -Dm644 /tmp/discographee/share/dbus-1/services/com.hanggrian.Discographee.Devel.service \
+  "$datadir/dbus-1/services/com.hanggrian.Discographee.Devel.service"
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -qtf "$datadir/icons/hicolor" || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q "$datadir/applications" || true
+fi
+
+XDG_DATA_DIRS="/tmp/discographee/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_DATA_DIRS
+
+/tmp/discographee/bin/discographee-devel "$@"
+exit $?

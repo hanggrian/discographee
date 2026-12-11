@@ -1,0 +1,48 @@
+#!@PYTHON@
+
+# SPDX-License-Identifier: MIT
+
+import gettext
+import locale
+import os
+import signal
+import sys
+
+VERSION = '@VERSION@'
+APP_ID = '@APP_ID@'
+APP_GRESOURCE_PATH = '@APP_GRESOURCE_PATH@'
+DEVEL = @DEVEL@
+pkgdatadir = '@pkgdatadir@'
+localedir = '@localedir@'
+
+sys.path.insert(1, pkgdatadir)
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+try:
+    locale.bindtextdomain(APP_ID, localedir)
+    locale.textdomain(APP_ID)
+except AttributeError:
+    print('Python built without locale support, some translations may not work!')
+
+gettext.bindtextdomain(APP_ID, localedir)
+gettext.textdomain(APP_ID)
+gettext.install(APP_ID, localedir)
+
+if __name__ == '__main__':
+    import gi
+
+    from gi.repository import Gio
+
+    resource = Gio.Resource.load(os.path.join(pkgdatadir, 'discographee.gresource'))
+    resource._register()
+
+    import discographee
+
+    discographee.VERSION = VERSION
+    discographee.APP_ID = APP_ID
+    discographee.APP_GRESOURCE_PATH = APP_GRESOURCE_PATH
+    discographee.DEVEL = DEVEL
+
+    from discographee.main import main
+
+    sys.exit(main(VERSION, DEVEL))

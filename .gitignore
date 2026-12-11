@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+._*
+
+# PyCharm
+*.iml
+.idea/
+.venv/
+.pytest_cache/
+__pycache__/
+.coverage
+coverage.xml
+dist/
+wheels/
+*.egg-info
+build/
+site/
+
+# CLion
+/gtk/output/
+/gtk/build/

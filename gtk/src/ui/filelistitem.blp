@@ -1,0 +1,37 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeeFileListItem: Box {
+  hexpand: true;
+  spacing: 6;
+  margin-top: 3;
+  margin-bottom: 3;
+  margin-start: 12;
+  margin-end: 6;
+
+  Label name_label {
+    xalign: 0;
+    hexpand: true;
+    ellipsize: middle;
+  }
+
+  Adw.Bin remove_button_box {
+    width-request: 34;
+    height-request: 34;
+    valign: center;
+
+    Button remove_button {
+      icon-name: "window-close-symbolic";
+      tooltip-text: _("Remove from list");
+      visible: false;
+      halign: center;
+      valign: center;
+      clicked => $remove();
+
+      styles [
+        "flat",
+        "circular",
+      ]
+    }
+  }
+}

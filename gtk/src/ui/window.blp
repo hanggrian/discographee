@@ -1,0 +1,241 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeeWindow: Adw.ApplicationWindow {
+  title: _("Discographee");
+  default-width: 1000;
+  default-height: 700;
+  width-request: 360;
+  height-request: 200;
+
+  Adw.Breakpoint {
+    condition ("max-width: 620sp")
+
+    setters {
+      split_view.collapsed: true;
+    }
+  }
+
+  content: Overlay {
+    child: Adw.ToastOverlay toast_overlay {
+      child: Adw.OverlaySplitView split_view {
+        sidebar: Adw.ToolbarView sidebar_view {
+          width-request: 300;
+
+          [top]
+          Adw.HeaderBar sidebar_headerbar {
+            show-end-title-buttons: false;
+            title-widget: Box {};
+
+            [start]
+            Box sidebar_start_box {
+              spacing: 6;
+
+              Button hide_sidebar_button {
+                icon-name: "go-previous-symbolic";
+                tooltip-text: _("Close file list");
+                clicked => $hide_sidebar();
+                visible: bind split_view.collapsed;
+              }
+
+              Button add_file_button {
+                icon-name: "list-add-symbolic";
+                tooltip-text: _("Open files");
+                clicked => $add_file();
+              }
+            }
+
+            [end]
+            Box sidebar_end_box {
+              spacing: 6;
+
+              ToggleButton search_button {
+                icon-name: "edit-find-symbolic";
+                tooltip-text: _("Search files");
+              }
+
+              Button delete_button {
+                icon-name: "user-trash-symbolic";
+                tooltip-text: _("Clear files");
+                clicked => $remove_files();
+              }
+
+              MenuButton {
+                icon-name: "open-menu-symbolic";
+                tooltip-text: _("Main menu");
+                menu-model: app_menu;
+              }
+            }
+          }
+
+          [top]
+          SearchBar search_bar {
+            search-mode-enabled: bind search_button.active bidirectional;
+
+            SearchEntry search_entry {
+              hexpand: true;
+              placeholder-text: _("Search by file name");
+            }
+          }
+
+          [top]
+          Adw.Bin album_art_frame {
+            width-request: 196;
+            height-request: 196;
+            halign: center;
+            valign: start;
+            margin-top: 18;
+            margin-bottom: 18;
+            accessible-role: group;
+
+            styles [
+              "album-cover",
+            ]
+
+            Image album_art {
+              icon-name: "folder-music-symbolic";
+              pixel-size: 96;
+              halign: center;
+              valign: center;
+              accessible-role: presentation;
+            }
+          }
+
+          ScrolledWindow sidebar_scroll {
+            hscrollbar-policy: never;
+            vexpand: true;
+            min-content-width: 300;
+            max-content-width: 400;
+
+            $DiscographeeFileList file_list {
+              tab-behavior: item;
+              styles [
+                "navigation-sidebar",
+              ]
+            }
+          }
+        };
+
+        content: Adw.ToolbarView container {
+          [top]
+          Adw.HeaderBar headerbar {
+            show-start-title-buttons: false;
+
+            [start]
+            Box container_start_box {
+              spacing: 6;
+
+              Button show_sidebar_button {
+                icon-name: "view-list-symbolic";
+                tooltip-text: _("Show file list");
+                clicked => $show_sidebar();
+                visible: bind split_view.collapsed;
+              }
+
+              Button sync_button {
+                icon-name: "media-playlist-repeat-symbolic";
+                tooltip-text: _("Sync metadata");
+                clicked => $sync_metadata();
+              }
+            }
+
+            [title]
+            Adw.WindowTitle window_title {
+              title: _("Discographee");
+            }
+
+            [end]
+            Button save_button {
+              label: _("Save");
+              tooltip-text: _("Save metadata");
+              clicked => $save_metadata();
+
+              styles [
+                "suggested-action",
+              ]
+            }
+          }
+
+          // The rest of the window body is intentionally left undefined.
+        };
+      };
+    };
+
+    [overlay]
+    Revealer drop_highlight_revealer {
+      can-target: false;
+      hexpand: true;
+      vexpand: true;
+      transition-type: crossfade;
+
+      Adw.Bin {
+        styles [
+          "drag-target",
+        ]
+
+        Box {
+          orientation: vertical;
+          halign: center;
+          valign: center;
+          spacing: 24;
+
+          Image {
+            icon-name: "document-send-symbolic";
+            pixel-size: 96;
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("Drop files or folders to add them to the file list");
+            wrap: true;
+            justify: center;
+
+            styles [
+              "title-1",
+            ]
+          }
+        }
+      }
+    }
+  };
+}
+
+menu app_menu {
+  section {
+    item {
+      label: _("Open _Files…");
+      action: "app.open_files";
+    }
+
+    item {
+      label: _("Open F_olders…");
+      action: "app.open_folders";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Sync Metadata…");
+      action: "app.sync_metadata";
+    }
+
+    item {
+      label: _("Save _Metadata");
+      action: "app.save_metadata";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Clear Files");
+      action: "app.clear_files";
+    }
+  }
+
+  section {
+    item {
+      label: _("_About Discographee");
+      action: "app.about";
+    }
+  }
+}

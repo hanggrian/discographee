@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Discographee
+GenericName=Discography Browser
+Comment=Sync album metadata
+Exec=@BINDIR@/@APP_BIN_NAME@
+Icon=@APP_ID@
+Terminal=false
+Type=Application
+StartupNotify=true
+DBusActivatable=true
+Categories=GNOME;GTK;Audio;AudioVideo;
+Keywords=music;discography;album;artist;
