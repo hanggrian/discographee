@@ -11,7 +11,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gio, Gtk  # noqa: E402
 
 from . import APP_ID  # noqa: E402
-from .window import DiscographeeWindow, FileDialogType  # noqa: E402
+from .window import DiscographeeWindow  # noqa: E402
 
 
 class Application(Adw.Application):
@@ -25,20 +25,13 @@ class Application(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        self._create_action('open_files', self.on_open_files_action, '<Ctrl>o')
         self._create_action('open_folders', self.on_open_folders_action, '<Ctrl>d')
-        self.sync_metadata_action = self._create_action(
-            'sync_metadata', self.on_sync_metadata_action
-        )
-        self.sync_metadata_action.set_enabled(False)
+        self._create_action('sync_metadata', self.on_sync_metadata_action)
         self.save_metadata_action = self._create_action(
             'save_metadata', self.on_save_metadata_action
         )
         self.save_metadata_action.set_enabled(False)
-        self.clear_files_action = self._create_action(
-            'clear_files', self.on_clear_files_action
-        )
-        self.clear_files_action.set_enabled(False)
+        self._create_action('clear_files', self.on_clear_files_action)
         self._create_action('about', self.on_about_action)
         self._create_action('quit', self.on_quit_action, '<Ctrl>q')
 
@@ -56,15 +49,8 @@ class Application(Adw.Application):
             self.set_accels_for_action(f'app.{name}', (accel, None))
         return action
 
-    def on_open_files_action(self, *args):
-        self.props.active_window.show_file_chooser(
-            FileDialogType.TYPE_FILE | FileDialogType.MODE_OVERWRITE
-        )
-
     def on_open_folders_action(self, *args):
-        self.props.active_window.show_file_chooser(
-            FileDialogType.TYPE_FOLDER | FileDialogType.MODE_OVERWRITE
-        )
+        self.props.active_window.show_file_chooser()
 
     def on_sync_metadata_action(self, *args):
         self.props.active_window.sync_metadata()

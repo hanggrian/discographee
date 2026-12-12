@@ -48,8 +48,11 @@ configure_file(
 
 discographee_sources = [
   '__init__.py',
+  'artwork.py',
+  'fileinfo.py',
   'filelist.py',
   'main.py',
+  'tags.py',
   'window.py',
 ]
 

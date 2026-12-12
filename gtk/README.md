@@ -7,6 +7,7 @@ GTK 4 / libadwaita front-end for Discographee, built with Python and Blueprint.
 - Python 3 with PyGObject
 - GTK 4 and libadwaita
 - Meson, Ninja, and blueprint-compiler
+- mutagen (optional; reads channel count, duration, and bitrate for the file info bar)
 
 ## Run
 

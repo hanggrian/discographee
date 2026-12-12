@@ -2,7 +2,6 @@
 
 import os
 import threading
-from enum import Flag
 from gettext import gettext as _
 from gettext import ngettext
 
@@ -14,7 +13,10 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_GRESOURCE_PATH  # noqa: E402
+from .artwork import find_artwork  # noqa: E402
+from .fileinfo import FileInfo, format_duration  # noqa: E402
 from .filelist import DiscographeeFileList  # noqa: F401
+from .filelist import FILENAME_FIELD, LYRICS_FIELD
 
 AUDIO_MIMES = (
     'application/ogg',
@@ -39,19 +41,30 @@ AUDIO_MIMES = (
 )
 
 
-class FileDialogType(Flag):
-    """Types of file opening dialogs."""
+METADATA_TAGS = (
+    (_('Title'), 'title'),
+    (_('Artist'), 'artist'),
+    (_('Album'), 'album'),
+    (_('Album artist'), 'albumartist'),
+    (_('Genre'), 'genre'),
+    (_('Release date'), 'date'),
+)
 
-    TYPE_FILE = 1
-    TYPE_FOLDER = 2
-    MODE_OVERWRITE = 4
-    MODE_INSERT = 8
+NUMBER_TAGS = (
+    (_('Number'), 'tracknumber'),
+    (_('Total'), 'tracktotal'),
+    (_('Disc'), 'discnumber'),
+)
 
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/window.ui')
 class DiscographeeWindow(Adw.ApplicationWindow):
     __gtype_name__ = 'DiscographeeWindow'
 
+    container_stack = Gtk.Template.Child()
+    no_file = Gtk.Template.Child()
+    no_file_status = Gtk.Template.Child()
+    open_folder_button = Gtk.Template.Child()
     split_view = Gtk.Template.Child()
     file_list = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
@@ -61,27 +74,64 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     sync_button = Gtk.Template.Child()
     save_button = Gtk.Template.Child()
     drop_highlight_revealer = Gtk.Template.Child()
+    filename_list = Gtk.Template.Child()
+    metadata_list = Gtk.Template.Child()
+    track_number_list = Gtk.Template.Child()
+    total_tracks_list = Gtk.Template.Child()
+    disc_number_list = Gtk.Template.Child()
+    lyrics_card = Gtk.Template.Child()
+    lyrics_view = Gtk.Template.Child()
+    file_info_channels = Gtk.Template.Child()
+    file_info_stream = Gtk.Template.Child()
+    file_info_quality = Gtk.Template.Child()
+    window_title = Gtk.Template.Child()
+    album_art_stack = Gtk.Template.Child()
+    album_art_placeholder = Gtk.Template.Child()
+    album_art_picture = Gtk.Template.Child()
 
     def __init__(self, application, **kwargs):
         super().__init__(application=application, **kwargs)
         self.set_icon_name(application.get_application_id())
+        self.no_file_status.set_icon_name(application.get_application_id())
 
         self.file_chooser = Gtk.FileDialog(modal=True)
-
-        self.audio_file_filter = Gtk.FileFilter()
-        for mime in AUDIO_MIMES:
-            self.audio_file_filter.add_mime_type(mime)
-        self.audio_file_filter.set_name(_('All supported audio files'))
-
-        self._file_chooser_type = None
+        self.file_chooser.props.title = _('Open Folder')
+        self.file_chooser.set_filters(None)
+        self._updating_metadata = False
 
         self.search_button.connect('notify::active', self.on_search_toggled)
         self.search_entry.connect('search-changed', self.on_search_changed)
-        self.file_list.files.connect('items-changed', self.update_list_actions)
+        self.filename_row = Adw.EntryRow()
+        self.filename_row.set_title(_('Filename'))
+        self.filename_list.append(self.filename_row)
+
+        self._tag_rows = {FILENAME_FIELD: self.filename_row}
+        for label, field in METADATA_TAGS:
+            self._tag_rows[field] = self._add_metadata_row(self.metadata_list, label)
+
+        for listbox, (label, field) in zip(
+            (self.track_number_list, self.total_tracks_list, self.disc_number_list),
+            NUMBER_TAGS,
+        ):
+            row = self._add_metadata_row(listbox, label)
+            row.set_input_purpose(Gtk.InputPurpose.NUMBER)
+            self._tag_rows[field] = row
+
+        for field, row in self._tag_rows.items():
+            row.connect('notify::text', self.on_tag_changed, field)
+        self.lyrics_view.get_buffer().connect('changed', self.on_lyrics_changed)
+
+        self._file_selection = self.file_list.get_model()
+        self._file_selection.connect('notify::selected-item', self.update_file_info)
+        self.file_list.files.connect('items-changed', self.update_file_info)
+        self.file_list.files.connect('items-changed', self.update_container)
+        self.file_list.files.connect('items-changed', self.update_save_action)
 
         self._scan_token = 0
         self.connect('destroy', self.on_destroy)
-        self.update_list_actions()
+        self.update_container()
+        self.update_save_action()
+        self.update_file_info()
 
         css = Gtk.CssProvider()
         css.load_from_resource(f'{APP_GRESOURCE_PATH}/style.css')
@@ -95,89 +145,60 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         drop_target.connect('drop', self.on_drop)
         self.add_controller(drop_target)
 
+    def _add_metadata_row(self, listbox, title):
+        row = Adw.EntryRow()
+        row.set_title(title)
+        listbox.append(row)
+        return row
+
+    @Gtk.Template.Callback()
+    def open_folder_from_empty_state(self, *args):
+        self.show_file_chooser()
+
     @Gtk.Template.Callback()
     def add_file(self, *args):
-        self.show_file_chooser(FileDialogType.TYPE_FILE | FileDialogType.MODE_INSERT)
+        self.show_file_chooser()
 
-    def configure_file_chooser(self, chooser):
-        if chooser & FileDialogType.TYPE_FILE:
-            if chooser & FileDialogType.MODE_OVERWRITE:
-                self.file_chooser.props.title = _('Open File')
-            elif chooser & FileDialogType.MODE_INSERT:
-                self.file_chooser.props.title = _('Add File')
-            else:
-                raise ValueError
-        elif chooser & FileDialogType.TYPE_FOLDER:
-            if chooser & FileDialogType.MODE_OVERWRITE:
-                self.file_chooser.props.title = _('Open Folder')
-            else:
-                raise ValueError
-        else:
-            raise ValueError
-
-        if chooser & FileDialogType.TYPE_FILE:
-            filters = Gio.ListStore.new(Gtk.FileFilter)
-            filters.append(self.audio_file_filter)
-            self.file_chooser.set_filters(filters)
-        else:
-            self.file_chooser.set_filters(None)
-
-    def show_file_chooser(self, chooser):
-        self.configure_file_chooser(chooser)
-        self._file_chooser_type = chooser
-        if chooser & FileDialogType.TYPE_FOLDER:
-            self.file_chooser.select_multiple_folders(self, None, self.on_file_chooser_opened)
-        else:
-            self.file_chooser.open_multiple(self, None, self.on_file_chooser_opened)
+    def show_file_chooser(self):
+        self.file_chooser.select_folder(self, None, self.on_file_chooser_opened)
 
     def on_file_chooser_opened(self, dialog, result):
-        chooser = self._file_chooser_type
         try:
-            if chooser & FileDialogType.TYPE_FOLDER:
-                files = dialog.select_multiple_folders_finish(result)
-            else:
-                files = dialog.open_multiple_finish(result)
+            folder = dialog.select_folder_finish(result)
         except GLib.Error:
             return
 
-        paths = []
-        for i in range(files.get_n_items()):
-            path = files.get_item(i).get_path()
-            if path:
-                paths.append(path)
-        self.load_paths(chooser, paths)
+        path = folder.get_path()
+        self.load_paths([path] if path else [])
 
-    def load_paths(self, chooser, paths):
-        if chooser & FileDialogType.MODE_OVERWRITE:
-            self.file_list.clear()
-            self.search_button.set_active(False)
+    def load_paths(self, paths):
+        self.file_list.clear()
+        self.search_button.set_active(False)
 
-        if chooser & FileDialogType.TYPE_FOLDER:
-            roots = [path for path in paths if os.path.isdir(path)]
-            if roots:
-                self.start_folder_scan(roots)
-            return
-
-        for path in paths:
-            self.file_list.add_file(Gio.File.new_for_path(path))
+        roots = [path for path in paths if os.path.isdir(path)]
+        if roots:
+            self.start_folder_scan(roots)
 
     def start_folder_scan(self, roots):
-        self.toast_overlay.add_toast(Adw.Toast(title=_('Searching for audio files…')))
         token = self._scan_token
         threading.Thread(target=self.scan_folders, args=(roots, token), daemon=True).start()
 
     def scan_folders(self, roots, token):
         paths = []
         for root in roots:
-            for dirpath, dirnames, filenames in os.walk(root):
-                dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
-                for filename in sorted(filenames):
-                    if filename.startswith('.'):
-                        continue
-                    path = os.path.join(dirpath, filename)
-                    content_type, _uncertain = Gio.content_type_guess(path, None)
-                    if content_type in AUDIO_MIMES:
-                        paths.append(path)
+            try:
+                filenames = sorted(os.listdir(root))
+            except OSError:
+                continue
+            for filename in filenames:
+                if filename.startswith('.'):
+                    continue
+                path = os.path.join(root, filename)
+                if not os.path.isfile(path):
+                    continue
+                content_type, _uncertain = Gio.content_type_guess(path, None)
+                if content_type in AUDIO_MIMES:
+                    paths.append(path)
         GLib.idle_add(self.on_folders_scanned, paths, token)
 
     def on_folders_scanned(self, paths, token):
@@ -187,24 +208,138 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             self.file_list.add_file(Gio.File.new_for_path(path))
 
         if paths:
-            title = ngettext('Added %d file', 'Added %d files', len(paths)) % len(paths)
+            title = ngettext('Opened %d file', 'Opened %d files', len(paths)) % len(paths)
         else:
             title = _('No audio files found')
         self.toast_overlay.add_toast(Adw.Toast(title=title))
         return GLib.SOURCE_REMOVE
 
-    def update_list_actions(self, *args):
+    def update_file_info(self, *args):
+        file = self.current_file()
+
+        if file is None:
+            self._album_art_folder = None
+            self.album_art_stack.set_visible_child(self.album_art_placeholder)
+            self.album_art_picture.set_paintable(None)
+            self.window_title.set_subtitle('')
+            self.window_title.set_tooltip_text(None)
+            self._updating_metadata = True
+            try:
+                for row in self._tag_rows.values():
+                    row.set_text('')
+                self.lyrics_view.get_buffer().set_text('')
+            finally:
+                self._updating_metadata = False
+            self.file_info_channels.set_label('')
+            self.file_info_stream.set_label('')
+            self.file_info_quality.set_visible(False)
+            self.update_save_action()
+            return
+
+        file.load_tags()
+        self._updating_metadata = True
+        try:
+            for field, row in self._tag_rows.items():
+                row.set_text(file.tag_value(field))
+            self.lyrics_view.get_buffer().set_text(file.tag_value(LYRICS_FIELD))
+        finally:
+            self._updating_metadata = False
+
+        self.update_album_art(file)
+        self.update_folder_subtitle(file)
+
+        info = FileInfo(file.path)
+        duration = format_duration(info.length)
+        if info.channel_label and duration:
+            self.file_info_channels.set_label(f'{info.channel_label} ({duration})')
+        else:
+            self.file_info_channels.set_label(info.channel_label or '')
+
+        self.file_info_stream.set_label(info.stream_label or '')
+
+        for quality in ('low', 'high', 'max'):
+            self.file_info_quality.remove_css_class(f'quality-{quality}')
+        if info.quality is None:
+            self.file_info_quality.set_visible(False)
+        else:
+            self.file_info_quality.set_label(info.quality.value.upper())
+            self.file_info_quality.add_css_class(f'quality-{info.quality.value}')
+            self.file_info_quality.set_visible(True)
+
+        self.update_save_action()
+
+    def update_container(self, *args):
         has_files = self.file_list.files.get_n_items() > 0
-        self.delete_button.set_sensitive(has_files)
-        self.sync_button.set_sensitive(has_files)
-        self.save_button.set_sensitive(has_files)
+        self.container_stack.set_visible_child(self.split_view if has_files else self.no_file)
+
+    def current_file(self):
+        file = self._file_selection.get_selected_item()
+        if file is None and self.file_list.files.get_n_items() > 0:
+            file = self.file_list.files.get_item(0)
+        return file
+
+    def on_tag_changed(self, row, _pspec, field):
+        if self._updating_metadata:
+            return
+        file = self.current_file()
+        if file is None:
+            return
+        file.set_tag_value(field, row.get_text())
+        self.update_save_action()
+
+    def on_lyrics_changed(self, buffer):
+        if self._updating_metadata:
+            return
+        file = self.current_file()
+        if file is None:
+            return
+        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+        file.set_tag_value(LYRICS_FIELD, text)
+        self.update_save_action()
+
+    def has_unsaved_changes(self):
+        return any(
+            self.file_list.files.get_item(index).modified
+            for index in range(self.file_list.files.get_n_items())
+        )
+
+    def update_folder_subtitle(self, file):
+        folder = os.path.dirname(file.path)
+        home = os.path.expanduser('~')
+        display = '~' + folder[len(home):] if folder.startswith(home + os.sep) else folder
+        self.window_title.set_subtitle(display)
+        self.window_title.set_tooltip_text(folder)
+
+    def update_album_art(self, file):
+        folder = os.path.dirname(file.path)
+        if folder == self._album_art_folder:
+            return
+        self._album_art_folder = folder
+
+        artwork_path = find_artwork(folder)
+        texture = None
+        if artwork_path is not None:
+            try:
+                texture = Gdk.Texture.new_from_filename(artwork_path)
+            except GLib.Error:
+                texture = None
+
+        if texture is None:
+            self.album_art_picture.set_paintable(None)
+            self.album_art_stack.set_visible_child(self.album_art_placeholder)
+        else:
+            self.album_art_picture.set_paintable(texture)
+            self.album_art_stack.set_visible_child(self.album_art_picture)
+
+    def update_save_action(self, *args):
+        has_unsaved_changes = self.has_unsaved_changes()
+        self.save_button.set_sensitive(has_unsaved_changes)
 
         application = self.get_application()
         if application is not None:
-            for name in ('clear_files', 'sync_metadata', 'save_metadata'):
-                action = application.lookup_action(name)
-                if action is not None:
-                    action.set_enabled(has_files)
+            action = application.lookup_action('save_metadata')
+            if action is not None:
+                action.set_enabled(has_unsaved_changes)
 
     def on_destroy(self, *args):
         self._scan_token += 1
@@ -219,49 +354,47 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def on_drop(self, target, value, x, y):
         self.drop_highlight_revealer.set_reveal_child(False)
 
-        added = 0
-        roots = []
-        for file in value.get_files():
-            path = file.get_path()
-            if not path:
-                continue
-            if os.path.isdir(path):
-                roots.append(path)
-                continue
-            content_type, _uncertain = Gio.content_type_guess(path, None)
-            if content_type in AUDIO_MIMES and self.file_list.add_file(file):
-                added += 1
-
-        if roots:
-            self.start_folder_scan(roots)
-        elif added:
+        paths = [file.get_path() for file in value.get_files() if file.get_path()]
+        if len(paths) != 1 or not os.path.isdir(paths[0]):
             self.toast_overlay.add_toast(
-                Adw.Toast(title=ngettext('Added %d file', 'Added %d files', added) % added)
+                Adw.Toast(title=_('Drop a single folder'))
             )
-        else:
-            self.toast_overlay.add_toast(Adw.Toast(title=_('No audio files found')))
+            return False
+
+        self.load_paths(paths)
         return True
 
     @Gtk.Template.Callback()
     def remove_files(self, *args):
+        if not self.has_unsaved_changes():
+            self.clear_files()
+            return
+
         dialog = Adw.AlertDialog()
-        dialog.set_heading(_('Remove all files?'))
+        dialog.set_heading(_('Save Changes?'))
         dialog.set_body(
-            _('All files will be removed from the list. This does not delete the files from disk.')
+            _("If you don't save your changes, they will be permanently lost.")
         )
         dialog.add_response('cancel', _('Cancel'))
-        dialog.add_response('remove', _('Remove All'))
-        dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response('cancel')
+        dialog.add_response('discard', _('Discard and Clear'))
+        dialog.add_response('save', _('Save and Clear'))
+        dialog.set_response_appearance('discard', Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response('save')
         dialog.set_close_response('cancel')
         dialog.connect('response', self.on_remove_files_response)
         self._remove_files_dialog = dialog
         dialog.present(self)
 
     def on_remove_files_response(self, dialog, response):
-        if response == 'remove':
-            self.file_list.clear()
-            self.search_button.set_active(False)
+        if response == 'discard':
+            self.clear_files()
+        elif response == 'save':
+            self.save_metadata()
+            self.clear_files()
+
+    def clear_files(self):
+        self.file_list.clear()
+        self.search_button.set_active(False)
 
     @Gtk.Template.Callback()
     def sync_metadata(self, *args):

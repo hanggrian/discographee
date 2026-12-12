@@ -5,8 +5,8 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
   title: _("Discographee");
   default-width: 1000;
   default-height: 700;
-  width-request: 360;
-  height-request: 200;
+  width-request: 400;
+  height-request: 480;
 
   Adw.Breakpoint {
     condition ("max-width: 620sp")
@@ -18,7 +18,54 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
 
   content: Overlay {
     child: Adw.ToastOverlay toast_overlay {
-      child: Adw.OverlaySplitView split_view {
+      child: Stack container_stack {
+        transition-type: crossfade;
+
+        Box no_file {
+          orientation: vertical;
+
+          Adw.HeaderBar empty_headerbar {
+            styles [
+              "flat",
+            ]
+
+            title-widget: Box {};
+
+            [end]
+            MenuButton {
+              icon-name: "open-menu-symbolic";
+              tooltip-text: _("Main menu");
+              menu-model: app_menu;
+            }
+          }
+
+          WindowHandle {
+            hexpand: true;
+            vexpand: true;
+
+            Adw.StatusPage no_file_status {
+              title: _("Discographee");
+              description: _("Open or drag in a folder to edit its metadata.");
+
+              styles [
+                "nofiles",
+              ]
+
+              Button open_folder_button {
+                label: _("Open Folder");
+                halign: center;
+                clicked => $open_folder_from_empty_state();
+
+                styles [
+                  "suggested-action",
+                  "pill",
+                ]
+              }
+            }
+          }
+        }
+
+        Adw.OverlaySplitView split_view {
         sidebar: Adw.ToolbarView sidebar_view {
           width-request: 300;
 
@@ -39,8 +86,8 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
               }
 
               Button add_file_button {
-                icon-name: "list-add-symbolic";
-                tooltip-text: _("Open files");
+                icon-name: "document-open";
+                tooltip-text: _("Open folders");
                 clicked => $add_file();
               }
             }
@@ -92,12 +139,23 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
               "album-cover",
             ]
 
-            Image album_art {
-              icon-name: "folder-music-symbolic";
-              pixel-size: 96;
-              halign: center;
-              valign: center;
-              accessible-role: presentation;
+            Stack album_art_stack {
+              transition-type: crossfade;
+
+              Image album_art_placeholder {
+                icon-name: "folder-music-symbolic";
+                pixel-size: 96;
+                halign: center;
+                valign: center;
+                accessible-role: presentation;
+              }
+
+              Picture album_art_picture {
+                content-fit: cover;
+                can-shrink: true;
+                overflow: hidden;
+                accessible-role: presentation;
+              }
             }
           }
 
@@ -133,7 +191,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
               }
 
               Button sync_button {
-                icon-name: "media-playlist-repeat-symbolic";
+                icon-name: "xsi-emblem-synchronizing";
                 tooltip-text: _("Sync metadata");
                 clicked => $sync_metadata();
               }
@@ -142,6 +200,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
             [title]
             Adw.WindowTitle window_title {
               title: _("Discographee");
+              subtitle: _("");
             }
 
             [end]
@@ -156,8 +215,153 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
             }
           }
 
-          // The rest of the window body is intentionally left undefined.
+          ScrolledWindow content_scroll {
+            hscrollbar-policy: never;
+            vexpand: true;
+
+            Adw.Clamp {
+              maximum-size: 576;
+
+              Box {
+                orientation: vertical;
+                spacing: 24;
+                vexpand: true;
+                margin-top: 36;
+                margin-bottom: 24;
+                margin-start: 12;
+                margin-end: 12;
+
+                Box file_info_bar {
+                  orientation: horizontal;
+                  spacing: 12;
+
+                  Label file_info_channels {
+                    label: _("");
+                    xalign: 0;
+                    hexpand: true;
+                    ellipsize: end;
+
+                    styles [
+                      "caption",
+                      "dim-label",
+                    ]
+                  }
+
+                  Box file_info_right {
+                    orientation: horizontal;
+                    spacing: 6;
+
+                    Label file_info_stream {
+                      label: _("");
+
+                      styles [
+                        "caption",
+                        "dim-label",
+                      ]
+                    }
+
+                    Label file_info_quality {
+                      label: _("");
+                      valign: center;
+
+                      styles [
+                        "quality-chip",
+                      ]
+                    }
+                  }
+                }
+
+                ListBox filename_list {
+                  selection-mode: none;
+
+                  styles [
+                    "boxed-list",
+                  ]
+                }
+
+                ListBox metadata_list {
+                  selection-mode: none;
+
+                  styles [
+                    "boxed-list",
+                  ]
+                }
+
+                Box number_box {
+                  orientation: horizontal;
+                  spacing: 12;
+                  homogeneous: true;
+
+                  ListBox track_number_list {
+                    hexpand: true;
+                    selection-mode: none;
+
+                    styles [
+                      "boxed-list",
+                    ]
+                  }
+
+                  ListBox total_tracks_list {
+                    hexpand: true;
+                    selection-mode: none;
+
+                    styles [
+                      "boxed-list",
+                    ]
+                  }
+
+                  ListBox disc_number_list {
+                    hexpand: true;
+                    selection-mode: none;
+
+                    styles [
+                      "boxed-list",
+                    ]
+                  }
+                }
+
+                Box lyrics_card {
+                  orientation: vertical;
+                  spacing: 6;
+                  vexpand: true;
+                  height-request: 240;
+
+                  styles [
+                    "lyrics-card",
+                  ]
+
+                  Label lyrics_label {
+                    label: _("Lyrics");
+                    xalign: 0;
+                    margin-top: 12;
+                    margin-start: 12;
+                    margin-end: 12;
+
+                    styles [
+                      "caption",
+                      "dim-label",
+                    ]
+                  }
+
+                  ScrolledWindow lyrics_scroll {
+                    hscrollbar-policy: never;
+                    vexpand: true;
+
+                    TextView lyrics_view {
+                      wrap-mode: word;
+                      accepts-tab: false;
+                      top-margin: 6;
+                      bottom-margin: 12;
+                      left-margin: 12;
+                      right-margin: 12;
+                    }
+                  }
+                }
+              }
+            }
+          }
         };
+      }
       };
     };
 
@@ -186,7 +390,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
           }
 
           Label {
-            label: _("Drop files or folders to add them to the file list");
+            label: _("Drop a single folder to add them to the file list");
             wrap: true;
             justify: center;
 
@@ -203,12 +407,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
 menu app_menu {
   section {
     item {
-      label: _("Open _Files…");
-      action: "app.open_files";
-    }
-
-    item {
-      label: _("Open F_olders…");
+      label: _("Open F_older…");
       action: "app.open_folders";
     }
   }
