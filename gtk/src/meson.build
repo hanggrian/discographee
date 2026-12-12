@@ -19,10 +19,37 @@ conf.set('localedir', join_paths(get_option('prefix'), get_option('localedir')))
 blueprints = custom_target('blueprints',
   input: files(
     'ui/filelistitem.blp',
+    'ui/preferences.blp',
     'ui/window.blp',
   ),
   output: '.',
-  command: [find_program('blueprint-compiler'), 'batch-compile', '@OUTPUT@', '@CURRENT_SOURCE_DIR@', '@INPUT@'],
+  command: [
+    find_program('blueprint-compiler'),
+    'batch-compile',
+    '@OUTPUT@',
+    '@CURRENT_SOURCE_DIR@',
+    '@INPUT@',
+  ],
+)
+
+glib_compile_schemas = find_program('glib-compile-schemas')
+custom_target(
+  'gschemas',
+  input: 'com.hanggrian.Discographee.gschema.xml',
+  output: 'gschemas.compiled',
+  command: [
+    glib_compile_schemas,
+    '--targetdir', meson.current_build_dir(),
+    meson.current_source_dir(),
+  ],
+  install: true,
+  install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),
+  build_by_default: true,
+)
+
+install_data(
+  'com.hanggrian.Discographee.gschema.xml',
+  install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),
 )
 
 gnome.compile_resources('discographee',
@@ -49,10 +76,12 @@ configure_file(
 discographee_sources = [
   '__init__.py',
   'artwork.py',
+  'core.py',
   'fileinfo.py',
   'filelist.py',
   'main.py',
   'musicbrainz.py',
+  'settings.py',
   'tags.py',
   'window.py',
 ]

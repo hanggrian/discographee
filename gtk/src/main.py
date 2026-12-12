@@ -28,9 +28,11 @@ class Application(Adw.Application):
             self._create_action(
                 'save_metadata',
                 self.on_save_metadata_action,
+                '<Ctrl>s',
             )
         self.save_metadata_action.set_enabled(False)
         self._create_action('clear_files', self.on_clear_files_action)
+        self._create_action('preferences', self.on_preferences_action)
         self._create_action('about', self.on_about_action)
         self._create_action('quit', self.on_quit_action, '<Ctrl>q')
 
@@ -59,6 +61,9 @@ class Application(Adw.Application):
 
     def on_clear_files_action(self, *args):
         self.props.active_window.remove_files()
+
+    def on_preferences_action(self, *args):
+        self.props.active_window.show_preferences_dialog()
 
     def on_about_action(self, *args):
         Adw \

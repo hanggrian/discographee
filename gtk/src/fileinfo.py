@@ -2,42 +2,14 @@
 
 from enum import Enum
 from gettext import gettext
-from os.path import basename
 
-from mutagen import File as mutagen_file
-
-LOSSLESS_FORMATS = frozenset({'AIFF', 'APE', 'FLAC', 'WAV', 'WV'})
-
-# TIDAL-style tiers: HiFi is up to 16-bit / 44.1 kHz lossless,
-# Max is hi-res lossless up to 24-bit / 192 kHz.
-HIFI_BITS = 16
-HIFI_SAMPLE_RATE = 44100
-MAX_BITS = 24
-MAX_SAMPLE_RATE = 192000
+from .core import read_file_info
 
 
 class AudioQuality(Enum):
     LOW = 'low'
     HIGH = 'high'
     MAX = 'max'
-
-
-def get_file_format(path):
-    name = basename(path)
-    _stem, _dot, extension = name.rpartition('.')
-    return extension.upper() if extension else ''
-
-
-def get_quality(bits_per_sample, sample_rate, file_format):
-    if file_format not in LOSSLESS_FORMATS:
-        return AudioQuality.LOW
-    if not bits_per_sample or not sample_rate:
-        return AudioQuality.LOW
-    if bits_per_sample <= HIFI_BITS and sample_rate <= HIFI_SAMPLE_RATE:
-        return AudioQuality.HIGH
-    if bits_per_sample <= MAX_BITS and sample_rate <= MAX_SAMPLE_RATE:
-        return AudioQuality.MAX
-    return AudioQuality.LOW
 
 
 def format_sample_rate(rate):
@@ -63,38 +35,17 @@ class FileInfo:
     """Basic stream information read from an audio file's header."""
 
     def __init__(self, path):
-        self.format = get_file_format(path)
-        self.channels = None
-        self.length = None
-        self.sample_rate = None
-        self.bits_per_sample = None
-        self.bitrate = None
-        self.has_stream_info = False
+        data = read_file_info(path) or {}
+        self.format = data.get('format') or ''
+        self.has_stream_info = bool(data.get('stream'))
+        self.channels = data.get('channels')
+        self.length = data.get('length')
+        self.sample_rate = data.get('sample_rate')
+        self.bits_per_sample = data.get('bits_per_sample')
+        self.bitrate = data.get('bitrate')
 
-        try:
-            audio = mutagen_file(path)
-        except Exception:
-            audio = None
-        info = getattr(audio, 'info', None)
-        if info is not None:
-            self.has_stream_info = True
-            self.channels = getattr(info, 'channels', None)
-            self.length = getattr(info, 'length', None)
-            self.sample_rate = getattr(info, 'sample_rate', None)
-            self.bits_per_sample = getattr(info, 'bits_per_sample', None)
-            bitrate = getattr(info, 'bitrate', None)
-            if bitrate:
-                self.bitrate = int(bitrate / 1000)
-
-        if self.has_stream_info:
-            self.quality = \
-                get_quality(
-                    self.bits_per_sample,
-                    self.sample_rate,
-                    self.format,
-                )
-        else:
-            self.quality = None
+        quality = data.get('quality')
+        self.quality = AudioQuality(quality) if quality else None
 
     @property
     def stream_label(self):

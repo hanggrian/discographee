@@ -1,0 +1,38 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeePreferencesDialog: Adw.PreferencesDialog {
+  Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      title: _("Metadata");
+
+      Adw.ActionRow {
+        title: _("Short release date");
+        subtitle: _("Only the year of the release date is pulled from MusicBrainz");
+        activatable-widget: short_release_date_check;
+
+        [suffix]
+        CheckButton short_release_date_check {
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Artwork");
+
+      Adw.ComboRow cover_size_combo {
+        title: _("Cover art size");
+        subtitle: _("Cover art pixels size downloaded from the Cover Art Archive.");
+
+        model: StringList {
+          strings [
+            _("250 px"),
+            _("500 px"),
+            _("1200 px"),
+          ]
+        };
+      }
+    }
+  }
+}

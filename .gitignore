@@ -19,3 +19,5 @@ site/
 # CLion
 /gtk/output/
 /gtk/build/
+/shared/src/output/
+/shared/src/build/

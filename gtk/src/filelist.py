@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 
+from gettext import gettext
 from os.path import splitext
 
 from gi import require_version
@@ -9,10 +10,11 @@ require_version('Gtk', '4.0')
 from gi.repository import Gio, GObject, Gtk  # noqa: E402
 
 from . import APP_GRESOURCE_PATH  # noqa: E402
-from .tags import read_lyrics, read_tags  # noqa: E402
+from .tags import read_lyrics, read_tags, save_file  # noqa: E402
 
 FILENAME_FIELD = '__filename__'
 LYRICS_FIELD = '__lyrics__'
+SAVE_FIELDS = (FILENAME_FIELD, LYRICS_FIELD)
 
 
 class DiscographeeFile(GObject.Object):
@@ -75,6 +77,48 @@ class DiscographeeFile(GObject.Object):
             self.draft_tags[field] = value
         self.modified = bool(self.draft_tags)
 
+    def save(self):
+        """Persist the drafts to disk, returning an error message or None."""
+        changes = {}
+        filename = self.draft_tags.get(FILENAME_FIELD)
+        if filename is not None:
+            changes['filename'] = filename
+        tags = {
+            field: value
+            for field, value in self.draft_tags.items()
+            if field not in SAVE_FIELDS
+        }
+        if tags:
+            changes['tags'] = tags
+        if LYRICS_FIELD in self.draft_tags:
+            changes['lyrics'] = self.draft_tags[LYRICS_FIELD]
+        if not changes:
+            return None
+
+        old_path = self.file.get_path()
+        result = save_file(old_path, changes)
+        if result is None:
+            return gettext('Could not save the file')
+
+        new_path = result.get('path')
+        if new_path and new_path != old_path:
+            self.file = Gio.File.new_for_path(new_path)
+            self.draft_tags.pop(FILENAME_FIELD, None)
+            self.notify('name')
+            self.notify('path')
+
+        error = result.get('error')
+        if error:
+            return error
+
+        if tags:
+            self.original_tags.update(tags)
+        if LYRICS_FIELD in changes:
+            self.original_lyrics = changes['lyrics']
+        self.draft_tags.clear()
+        self.modified = False
+        return None
+
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/filelistitem.ui')
 class DiscographeeFileListItem(Gtk.Box):
@@ -105,14 +149,28 @@ class DiscographeeFileListItem(Gtk.Box):
                 'visible',
                 GObject.BindingFlags.SYNC_CREATE,
             ),
+            file.bind_property(
+                'name',
+                self.name_label,
+                'label',
+                GObject.BindingFlags.SYNC_CREATE,
+                self.display_name,
+            ),
+            file.bind_property(
+                'name',
+                self,
+                'tooltip-text',
+                GObject.BindingFlags.SYNC_CREATE,
+            ),
         ]
 
         self.file = file
         self._on_remove = on_remove
         self.remove_button.set_visible(False)
-        display_name, _extension = splitext(file.name)
-        self.name_label.set_label(display_name or file.name)
-        self.set_tooltip_text(file.name)
+
+    def display_name(self, _binding, name):
+        display_name, _extension = splitext(name)
+        return display_name or name
 
     def on_hover_enter(self, *args):
         self.remove_button.set_visible(True)
@@ -173,6 +231,15 @@ class DiscographeeFileList(Gtk.ListView):
         self._opened_uris.add(uri)
         self.files.append(DiscographeeFile(file))
         return True
+
+    def save_file(self, file):
+        old_uri = file.file.get_uri()
+        error = file.save()
+        new_uri = file.file.get_uri()
+        if new_uri != old_uri:
+            self._opened_uris.discard(old_uri)
+            self._opened_uris.add(new_uri)
+        return error
 
     def remove_file(self, file):
         found, index = self.files.find(file)

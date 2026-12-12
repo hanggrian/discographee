@@ -2,6 +2,7 @@
 <gresources>
   <gresource prefix="@APP_GRESOURCE_PATH@">
     <file>ui/filelistitem.ui</file>
+    <file>ui/preferences.ui</file>
     <file>style.css</file>
     <file>ui/window.ui</file>
   </gresource>

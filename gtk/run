@@ -2,9 +2,13 @@
 
 if [ ! -e src ]; then echo "Not in source directory"; exit 1; fi
 if [ -e output ]; then rm -r output; fi
+if [ -e ../shared/src/output ]; then rm -r ../shared/src/output; fi
 if [ -e '/tmp/discographee' ]; then rm -r '/tmp/discographee'; fi
 
 set -e
+(cd ../shared/src && meson setup --prefix=/tmp/discographee . output)
+meson compile -C ../shared/src/output
+meson install -C ../shared/src/output
 meson setup --prefix=/tmp/discographee -Ddevel=true . output
 meson compile -C output
 meson install -C output
@@ -34,6 +38,8 @@ fi
 
 XDG_DATA_DIRS="/tmp/discographee/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export XDG_DATA_DIRS
+DISCOGRAPHEE_CORE_LIB="/tmp/discographee/lib/libdiscographee-core.so"
+export DISCOGRAPHEE_CORE_LIB
 
 /tmp/discographee/bin/discographee-devel "$@"
 exit $?

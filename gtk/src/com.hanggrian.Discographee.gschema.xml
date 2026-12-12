@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="com.hanggrian.Discographee" path="/com/hanggrian/Discographee/">
+    <key name="short-release-date" type="b">
+      <default>false</default>
+      <summary>Short release date</summary>
+      <description>Only the year of the release date is pulled from MusicBrainz</description>
+    </key>
+    <key name="cover-art-size" type="s">
+      <choices>
+        <choice value="250"/>
+        <choice value="500"/>
+        <choice value="1200"/>
+      </choices>
+      <default>'1200'</default>
+      <summary>Cover art size</summary>
+      <description>Cover art pixels size downloaded from the Cover Art Archive</description>
+    </key>
+  </schema>
+</schemalist>

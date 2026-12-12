@@ -45,7 +45,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
 
             Adw.StatusPage no_file_status {
               title: _("Discographee");
-              description: _("Open or drag in a folder to edit its metadata.");
+              description: _("Open or drag in an album folder to edit its metadata.");
 
               styles [
                 "nofiles",
@@ -142,12 +142,31 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
             Stack album_art_stack {
               transition-type: crossfade;
 
-              Image album_art_placeholder {
-                icon-name: "folder-music-symbolic";
-                pixel-size: 96;
+              Button album_art_placeholder {
                 halign: center;
                 valign: center;
-                accessible-role: presentation;
+                tooltip-text: _("Download cover art");
+                clicked => $download_artwork();
+
+                styles [
+                  "flat",
+                ]
+
+                child: Stack artwork_placeholder_stack {
+                  transition-type: crossfade;
+
+                  Image album_art_download_icon {
+                    icon-name: "folder-download-symbolic";
+                    pixel-size: 96;
+                    accessible-role: presentation;
+                  }
+
+                  Adw.Spinner album_art_spinner {
+                    width-request: 48;
+                    height-request: 48;
+                    accessible-role: presentation;
+                  }
+                };
               }
 
               Picture album_art_picture {
@@ -206,7 +225,7 @@ template $DiscographeeWindow: Adw.ApplicationWindow {
             [end]
             Button save_button {
               label: _("Save");
-              tooltip-text: _("Save metadata");
+              tooltip-text: _("Save files");
               clicked => $save_metadata();
 
               styles [
@@ -414,12 +433,12 @@ menu app_menu {
 
   section {
     item {
-      label: _("_Sync Metadata…");
+      label: _("_Sync Metadata");
       action: "app.sync_metadata";
     }
 
     item {
-      label: _("Save _Metadata");
+      label: _("Save _Files");
       action: "app.save_metadata";
     }
   }
@@ -432,6 +451,11 @@ menu app_menu {
   }
 
   section {
+    item {
+      label: _("_Preferences");
+      action: "app.preferences";
+    }
+
     item {
       label: _("_About Discographee");
       action: "app.about";

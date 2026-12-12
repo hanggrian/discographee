@@ -17,7 +17,8 @@ from .artwork import find_artwork  # noqa: E402
 from .fileinfo import FileInfo, format_duration  # noqa: E402
 from .filelist import DiscographeeFileList  # noqa: F401
 from .filelist import FILENAME_FIELD, LYRICS_FIELD
-from .musicbrainz import run_lookup, run_release_search
+from .musicbrainz import run_cover_download, run_lookup, run_release_search  # noqa: E402
+from .settings import COVER_ART_SIZES, cover_art_size_index, get_settings  # noqa: E402
 
 AUDIO_MIMES = (
     'application/ogg',
@@ -87,6 +88,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     window_title = Gtk.Template.Child()
     album_art_stack = Gtk.Template.Child()
     album_art_placeholder = Gtk.Template.Child()
+    artwork_placeholder_stack = Gtk.Template.Child()
+    album_art_download_icon = Gtk.Template.Child()
+    album_art_spinner = Gtk.Template.Child()
     album_art_picture = Gtk.Template.Child()
 
     def __init__(self, application, **kwargs):
@@ -129,6 +133,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
 
         self._scan_token = 0
         self._sync_token = 0
+        self._cover_token = 0
+        self._downloading_cover = False
+        self.set_artwork_downloading(False)
         self.connect('destroy', self.on_destroy)
         self.update_container()
         self.update_save_action()
@@ -344,6 +351,98 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             self.album_art_picture.set_paintable(texture)
             self.album_art_stack.set_visible_child(self.album_art_picture)
 
+    def set_artwork_downloading(self, downloading):
+        self._downloading_cover = downloading
+        self.album_art_placeholder.set_sensitive(not downloading)
+        if downloading:
+            self.artwork_placeholder_stack.set_visible_child(self.album_art_spinner)
+        else:
+            self.artwork_placeholder_stack.set_visible_child(self.album_art_download_icon)
+
+    @Gtk.Template.Callback()
+    def download_artwork(self, *args):
+        if self._downloading_cover or self.current_file() is None:
+            return
+        if self.album_art_stack.get_visible_child() is not self.album_art_placeholder:
+            return
+
+        file = self.current_file()
+        file.load_tags()
+        size = get_settings().get_string('cover-art-size')
+        release_id = file.tag_value('musicbrainz_albumid').strip()
+        if release_id:
+            self.start_cover_download('release', release_id, size)
+            return
+        group_id = file.tag_value('musicbrainz_releasegroupid').strip()
+        if group_id:
+            self.start_cover_download('release-group', group_id, size)
+            return
+
+        artist, album = self.cover_search_terms(file)
+        if artist and album:
+            self.start_cover_search(artist, album, size)
+        else:
+            self.show_musicbrainz_warning()
+
+    def cover_search_terms(self, file):
+        album = file.tag_value('album').strip()
+        artist = (file.tag_value('albumartist') or file.tag_value('artist')).strip()
+        if album and artist:
+            return artist, album
+        return self.musicbrainz_search_terms()
+
+    def start_cover_download(self, entity, mbid, size):
+        file = self.current_file()
+        if file is None:
+            return
+        self.start_cover_task(dirname(file.path), entity, mbid, size)
+
+    def start_cover_search(self, artist, album, size):
+        file = self.current_file()
+        if file is None:
+            return
+        self.start_cover_task(dirname(file.path), 'release', None, size, artist, album)
+
+    def start_cover_task(self, folder, entity, mbid, size, artist=None, album=None):
+        self.set_artwork_downloading(True)
+        token = self._cover_token
+        Thread(
+            target=self.download_cover,
+            args=(folder, entity, mbid, size, artist, album, token),
+            daemon=True,
+        ).start()
+
+    def download_cover(self, folder, entity, mbid, size, artist, album, token):
+        if mbid is None:
+            try:
+                results = run_release_search(artist, album)
+            except Exception:
+                results = []
+            if results:
+                mbid = results[0]['id']
+        artwork = None
+        if mbid is not None:
+            try:
+                artwork = run_cover_download(entity, mbid, size, folder)
+            except Exception:
+                artwork = None
+        GLib.idle_add(self.on_cover_downloaded, artwork, token)
+
+    def on_cover_downloaded(self, artwork, token):
+        if token != self._cover_token:
+            return GLib.SOURCE_REMOVE
+        self.set_artwork_downloading(False)
+        if artwork is None:
+            title = gettext('Could not download the artwork')
+            self.toast_overlay.add_toast(Adw.Toast(title=title))
+            return GLib.SOURCE_REMOVE
+
+        self._album_art_folder = None
+        if self.current_file() is not None:
+            self.update_album_art(self.current_file())
+        self.toast_overlay.add_toast(Adw.Toast(title=gettext('Artwork downloaded')))
+        return GLib.SOURCE_REMOVE
+
     def update_save_action(self, *args):
         has_unsaved_changes = self.has_unsaved_changes()
         self.save_button.set_sensitive(has_unsaved_changes)
@@ -358,6 +457,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def on_destroy(self, *args):
         self._scan_token += 1
         self._sync_token += 1
+        self._cover_token += 1
 
     def on_drop_enter(self, target, x, y):
         self.drop_highlight_revealer.set_reveal_child(True)
@@ -408,12 +508,16 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         if response == 'discard':
             action()
         elif response == 'save':
-            self.save_metadata()
-            action()
+            if self.save_metadata():
+                action()
 
     def clear_files(self):
         self.file_list.clear()
         self.search_button.set_active(False)
+
+    def show_preferences_dialog(self, *args):
+        self.preferences_dialog = DiscographeePreferencesDialog()
+        self.preferences_dialog.present(self)
 
     @Gtk.Template.Callback()
     def sync_metadata(self, *args):
@@ -534,6 +638,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         artist = ', '.join(data.get('artists', []))
         genre = '; '.join(data.get('genres', []))
         track_total = data.get('track_total', 0)
+        date = data.get('date', '')
+        if date and get_settings().get_boolean('short-release-date'):
+            date = date[:4]
 
         assigned = {}
         for file in files:
@@ -567,8 +674,8 @@ class DiscographeeWindow(Adw.ApplicationWindow):
                 file.set_tag_value('albumartist', artist)
             if genre:
                 file.set_tag_value('genre', genre)
-            if data.get('date'):
-                file.set_tag_value('date', data['date'])
+            if date:
+                file.set_tag_value('date', date)
             if track_total:
                 file.set_tag_value('tracktotal', str(track_total))
             if track is not None:
@@ -623,8 +730,32 @@ class DiscographeeWindow(Adw.ApplicationWindow):
 
     @Gtk.Template.Callback()
     def save_metadata(self, *args):
-        toast = Adw.Toast(title=gettext('Metadata saving is not available yet'))
-        self.toast_overlay.add_toast(toast)
+        saved = 0
+        failed = 0
+        for index in range(self.file_list.files.get_n_items()):
+            file = self.file_list.files.get_item(index)
+            if not file.modified:
+                continue
+            if self.file_list.save_file(file) is None:
+                saved += 1
+            else:
+                failed += 1
+
+        self.update_file_info()
+        self.update_save_action()
+
+        if failed:
+            title = ngettext(
+                'Could not save %d file',
+                'Could not save %d files',
+                failed,
+            ) % failed
+            self.toast_overlay.add_toast(Adw.Toast(title=title))
+            return False
+        if saved:
+            title = ngettext('Saved %d file', 'Saved %d files', saved) % saved
+            self.toast_overlay.add_toast(Adw.Toast(title=title))
+        return True
 
     def on_search_toggled(self, button, *args):
         if not button.get_active():
@@ -640,3 +771,39 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     @Gtk.Template.Callback()
     def hide_sidebar(self, *args):
         self.split_view.set_show_sidebar(False)
+
+
+@Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/preferences.ui')
+class DiscographeePreferencesDialog(Adw.PreferencesDialog):
+    __gtype_name__ = 'DiscographeePreferencesDialog'
+
+    short_release_date_check = Gtk.Template.Child()
+    cover_size_combo = Gtk.Template.Child()
+
+    def __init__(self):
+        super().__init__()
+        self.settings = get_settings()
+        self.settings.bind(
+            'short-release-date',
+            self.short_release_date_check,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT,
+        )
+        self.cover_size_combo.set_selected(
+            cover_art_size_index(self.settings.get_string('cover-art-size')),
+        )
+        self.cover_size_combo.connect('notify::selected', self.on_cover_size_changed)
+        self.settings.connect(
+            'changed::cover-art-size',
+            self.on_cover_size_setting_changed,
+        )
+
+    def on_cover_size_changed(self, combo, _pspec):
+        index = combo.get_selected()
+        if 0 <= index < len(COVER_ART_SIZES):
+            self.settings.set_string('cover-art-size', COVER_ART_SIZES[index])
+
+    def on_cover_size_setting_changed(self, settings, key):
+        index = cover_art_size_index(settings.get_string(key))
+        if self.cover_size_combo.get_selected() != index:
+            self.cover_size_combo.set_selected(index)
