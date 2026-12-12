@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 
-import os
+from os import listdir
+from os.path import join, isfile
 
 PRIORITY_NAMES = ('cover.png', 'cover.jpg', 'folder.png', 'folder.jpg')
 
@@ -8,7 +9,7 @@ PRIORITY_NAMES = ('cover.png', 'cover.jpg', 'folder.png', 'folder.jpg')
 def find_artwork(folder):
     """Find the artwork image for a folder, preferring well-known file names."""
     try:
-        entries = sorted(os.listdir(folder))
+        entries = sorted(listdir(folder))
     except OSError:
         return None
 
@@ -19,14 +20,14 @@ def find_artwork(folder):
     for candidate in PRIORITY_NAMES:
         entry = by_lower_name.get(candidate)
         if entry is not None:
-            path = os.path.join(folder, entry)
-            if os.path.isfile(path):
+            path = join(folder, entry)
+            if isfile(path):
                 return path
 
     for entry in entries:
         lower = entry.lower()
         if lower.endswith('.png') or lower.endswith('.jpg'):
-            path = os.path.join(folder, entry)
-            if os.path.isfile(path):
+            path = join(folder, entry)
+            if isfile(path):
                 return path
     return None

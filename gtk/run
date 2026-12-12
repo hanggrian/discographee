@@ -11,7 +11,7 @@ meson install -C output
 set +e
 
 # Register the desktop entry and icons in the user data directory so that the
-# icon resolves in the app and in the desktop environment's dock.
+# icon resolves in the app and in the desktop environment's dock
 datadir="$HOME/.local/share"
 for icon in \
   "scalable/apps/com.hanggrian.Discographee.Devel.svg" \

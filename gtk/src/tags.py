@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: MIT
 
-import os
+from os.path import isfile, splitext
 
-try:
-    import mutagen
-except ImportError:
-    mutagen = None
+from mutagen import File as mutagen_file
 
 TAG_KEYS = (
     'title',
@@ -17,6 +14,12 @@ TAG_KEYS = (
     'tracknumber',
     'tracktotal',
     'discnumber',
+    'musicbrainz_albumid',
+    'musicbrainz_albumartistid',
+    'musicbrainz_artistid',
+    'musicbrainz_trackid',
+    'musicbrainz_releasetrackid',
+    'musicbrainz_releasegroupid',
 )
 
 
@@ -33,10 +36,8 @@ def _split_number(value):
 
 def read_tags(path):
     """Read common tags from a file, keyed by canonical tag names."""
-    if mutagen is None:
-        return {}
     try:
-        audio = mutagen.File(path, easy=True)
+        audio = mutagen_file(path, easy=True)
     except Exception:
         return {}
     if audio is None or audio.tags is None:
@@ -64,9 +65,9 @@ def read_tags(path):
 
 def find_lyrics_path(path):
     """Return a sidecar lyrics file matching the audio file name, if any."""
-    stem, _extension = os.path.splitext(path)
+    stem, _extension = splitext(path)
     for candidate in (stem + '.lrc', stem + '.LRC'):
-        if os.path.isfile(candidate):
+        if isfile(candidate):
             return candidate
     return None
 

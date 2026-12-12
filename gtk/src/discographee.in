@@ -2,11 +2,19 @@
 
 # SPDX-License-Identifier: MIT
 
-import gettext
-import locale
-import os
-import signal
+from gettext import bindtextdomain, install, textdomain
+from os.path import join
+from signal import SIG_DFL, SIGINT, signal
+
+# Kept as a module import: `from sys import exit` would shadow the builtin
 import sys
+
+try:
+    from locale import bindtextdomain as locale_bindtextdomain
+    from locale import textdomain as locale_textdomain
+except ImportError:
+    locale_bindtextdomain = None
+    locale_textdomain = None
 
 VERSION = '@VERSION@'
 APP_ID = '@APP_ID@'
@@ -16,24 +24,22 @@ pkgdatadir = '@pkgdatadir@'
 localedir = '@localedir@'
 
 sys.path.insert(1, pkgdatadir)
-signal.signal(signal.SIGINT, signal.SIG_DFL)
+signal(SIGINT, SIG_DFL)
 
-try:
-    locale.bindtextdomain(APP_ID, localedir)
-    locale.textdomain(APP_ID)
-except AttributeError:
+if locale_bindtextdomain is not None:
+    locale_bindtextdomain(APP_ID, localedir)
+    locale_textdomain(APP_ID)
+else:
     print('Python built without locale support, some translations may not work!')
 
-gettext.bindtextdomain(APP_ID, localedir)
-gettext.textdomain(APP_ID)
-gettext.install(APP_ID, localedir)
+bindtextdomain(APP_ID, localedir)
+textdomain(APP_ID)
+install(APP_ID, localedir)
 
 if __name__ == '__main__':
-    import gi
-
     from gi.repository import Gio
 
-    resource = Gio.Resource.load(os.path.join(pkgdatadir, 'discographee.gresource'))
+    resource = Gio.Resource.load(join(pkgdatadir, 'discographee.gresource'))
     resource._register()
 
     import discographee

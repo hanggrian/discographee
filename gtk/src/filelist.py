@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MIT
 
-import gi
+from os.path import splitext
 
-gi.require_version('Gtk', '4.0')
+from gi import require_version
+
+require_version('Gtk', '4.0')
 
 from gi.repository import Gio, GObject, Gtk  # noqa: E402
 
@@ -102,13 +104,14 @@ class DiscographeeFileListItem(Gtk.Box):
                 self.modified_icon,
                 'visible',
                 GObject.BindingFlags.SYNC_CREATE,
-            )
+            ),
         ]
 
         self.file = file
         self._on_remove = on_remove
         self.remove_button.set_visible(False)
-        self.name_label.set_label(file.name)
+        display_name, _extension = splitext(file.name)
+        self.name_label.set_label(display_name or file.name)
         self.set_tooltip_text(file.name)
 
     def on_hover_enter(self, *args):
@@ -173,6 +176,7 @@ class DiscographeeFileList(Gtk.ListView):
 
     def remove_file(self, file):
         found, index = self.files.find(file)
-        if found:
-            self._opened_uris.discard(file.file.get_uri())
-            self.files.remove(index)
+        if not found:
+            return
+        self._opened_uris.discard(file.file.get_uri())
+        self.files.remove(index)

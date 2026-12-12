@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 
-import sys
-from gettext import gettext as _
+from gettext import gettext
+from sys import argv
 
-import gi
+from gi import require_version
 
-gi.require_version('Gtk', '4.0')
-gi.require_version('Adw', '1')
+require_version('Gtk', '4.0')
+require_version('Adw', '1')
 
 from gi.repository import Adw, Gio, Gtk  # noqa: E402
 
@@ -16,10 +16,7 @@ from .window import DiscographeeWindow  # noqa: E402
 
 class Application(Adw.Application):
     def __init__(self, version='dev', devel=False):
-        super().__init__(
-            application_id=APP_ID,
-            flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
-        )
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.version = version
         self.devel = devel
 
@@ -27,9 +24,11 @@ class Application(Adw.Application):
         Adw.Application.do_startup(self)
         self._create_action('open_folders', self.on_open_folders_action, '<Ctrl>d')
         self._create_action('sync_metadata', self.on_sync_metadata_action)
-        self.save_metadata_action = self._create_action(
-            'save_metadata', self.on_save_metadata_action
-        )
+        self.save_metadata_action = \
+            self._create_action(
+                'save_metadata',
+                self.on_save_metadata_action,
+            )
         self.save_metadata_action.set_enabled(False)
         self._create_action('clear_files', self.on_clear_files_action)
         self._create_action('about', self.on_about_action)
@@ -62,23 +61,21 @@ class Application(Adw.Application):
         self.props.active_window.remove_files()
 
     def on_about_action(self, *args):
-        version = self.version + (' (dev)' if self.devel else '')
-        about = Adw.AboutDialog(
-            application_name=_('Discographee'),
+        Adw \
+            .AboutDialog(
+            application_name=gettext('Discographee'),
             application_icon=APP_ID,
             developer_name='Hendra Anggrian',
             developers=['Hendra Anggrian https://github.com/hanggrian'],
             license_type=Gtk.License.MIT_X11,
             issue_url='https://github.com/hanggrian/discographee/issues',
-            version=version,
+            version=self.version + (' (dev)' if self.devel else ''),
             website='https://github.com/hanggrian/discographee',
-        )
-        about.present(self.props.active_window)
+        ).present(self.props.active_window)
 
     def on_quit_action(self, *args):
         self.quit()
 
 
 def main(version, devel):
-    app = Application(version, devel)
-    return app.run(sys.argv)
+    return Application(version, devel).run(argv)

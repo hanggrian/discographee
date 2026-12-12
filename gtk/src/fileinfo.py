@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: MIT
 
-import os
 from enum import Enum
-from gettext import gettext as _
+from gettext import gettext
+from os.path import basename
 
-try:
-    import mutagen
-except ImportError:
-    mutagen = None
+from mutagen import File as mutagen_file
 
 LOSSLESS_FORMATS = frozenset({'AIFF', 'APE', 'FLAC', 'WAV', 'WV'})
 
@@ -26,7 +23,7 @@ class AudioQuality(Enum):
 
 
 def get_file_format(path):
-    name = os.path.basename(path)
+    name = basename(path)
     _stem, _dot, extension = name.rpartition('.')
     return extension.upper() if extension else ''
 
@@ -74,26 +71,28 @@ class FileInfo:
         self.bitrate = None
         self.has_stream_info = False
 
-        if mutagen is not None:
-            try:
-                audio = mutagen.File(path)
-            except Exception:
-                audio = None
-            info = getattr(audio, 'info', None)
-            if info is not None:
-                self.has_stream_info = True
-                self.channels = getattr(info, 'channels', None)
-                self.length = getattr(info, 'length', None)
-                self.sample_rate = getattr(info, 'sample_rate', None)
-                self.bits_per_sample = getattr(info, 'bits_per_sample', None)
-                bitrate = getattr(info, 'bitrate', None)
-                if bitrate:
-                    self.bitrate = int(bitrate / 1000)
+        try:
+            audio = mutagen_file(path)
+        except Exception:
+            audio = None
+        info = getattr(audio, 'info', None)
+        if info is not None:
+            self.has_stream_info = True
+            self.channels = getattr(info, 'channels', None)
+            self.length = getattr(info, 'length', None)
+            self.sample_rate = getattr(info, 'sample_rate', None)
+            self.bits_per_sample = getattr(info, 'bits_per_sample', None)
+            bitrate = getattr(info, 'bitrate', None)
+            if bitrate:
+                self.bitrate = int(bitrate / 1000)
 
         if self.has_stream_info:
-            self.quality = get_quality(
-                self.bits_per_sample, self.sample_rate, self.format
-            )
+            self.quality = \
+                get_quality(
+                    self.bits_per_sample,
+                    self.sample_rate,
+                    self.format,
+                )
         else:
             self.quality = None
 
@@ -105,9 +104,9 @@ class FileInfo:
         if sample_rate:
             parts.append(sample_rate)
         if self.bits_per_sample:
-            parts.append(_('%d bit') % self.bits_per_sample)
+            parts.append(gettext('%d bit') % self.bits_per_sample)
         if self.format == 'MP3' and self.bitrate:
-            parts.append(_('%d kbps') % self.bitrate)
+            parts.append(gettext('%d kbps') % self.bitrate)
 
         description = ' / '.join(parts)
         if self.format:
@@ -117,9 +116,9 @@ class FileInfo:
     @property
     def channel_label(self):
         if self.channels == 1:
-            return _('Mono')
+            return gettext('Mono')
         if self.channels == 2:
-            return _('Stereo')
+            return gettext('Stereo')
         if self.channels:
-            return _('%d channels') % self.channels
+            return gettext('%d channels') % self.channels
         return None

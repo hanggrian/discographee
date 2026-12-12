@@ -52,6 +52,7 @@ discographee_sources = [
   'fileinfo.py',
   'filelist.py',
   'main.py',
+  'musicbrainz.py',
   'tags.py',
   'window.py',
 ]

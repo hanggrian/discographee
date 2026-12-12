@@ -7,7 +7,7 @@ prefix = environ.get('MESON_INSTALL_PREFIX', '/usr/local')
 datadir = path.join(prefix, 'share')
 destdir = environ.get('DESTDIR', '')
 
-# Package managers set DESTDIR so the cache files should not be regenerated.
+# Package managers set DESTDIR so the cache files should not be regenerated
 if not destdir:
     print('Updating icon cache...')
     call(['gtk-update-icon-cache', '-qtf', path.join(datadir, 'icons', 'hicolor')])
