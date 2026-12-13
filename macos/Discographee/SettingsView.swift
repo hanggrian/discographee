@@ -8,7 +8,7 @@ struct SettingsView: View {
         Form {
             Section("Metadata") {
                 Toggle("Short release date", isOn: $shortReleaseDate)
-                Text("Only the year of the release date is pulled from MusicBrainz.")
+                Text("Only the year of the release date is pulled from MusicBrainz")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -19,12 +19,11 @@ struct SettingsView: View {
                         Text(size.label).tag(size.rawValue)
                     }
                 }
-                Text("Cover art pixels size downloaded from the Cover Art Archive.")
+                Text("Cover art pixels size downloaded from the Cover Art Archive")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        }
-        .formStyle(.grouped)
+        }.formStyle(.grouped)
         .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
     }

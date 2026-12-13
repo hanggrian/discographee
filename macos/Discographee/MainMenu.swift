@@ -75,6 +75,17 @@ enum MainMenu {
             key: "o",
             target: target,
         )
+        menu.addItem(.separator())
+
+        // Placeholders until the metadata editor lands
+        let syncItem = NSMenuItem(title: "Sync Metadata", action: nil, keyEquivalent: "")
+        syncItem.isEnabled = false
+        menu.addItem(syncItem)
+        let saveItem = NSMenuItem(title: "Save Files", action: nil, keyEquivalent: "s")
+        saveItem.isEnabled = false
+        menu.addItem(saveItem)
+
+        menu.addItem(.separator())
         addItem(
             to: menu,
             title: "Clear Files",

@@ -11,6 +11,8 @@ final class Library: ObservableObject {
     @Published private(set) var folder: URL?
     @Published private(set) var files: [URL] = []
     @Published private(set) var toast: Toast?
+    @Published var selectedFile: URL?
+    @Published var isImportingFolder = false
 
     private static let audioExtensions: Set<String> = [
         "aac",
@@ -39,6 +41,7 @@ final class Library: ObservableObject {
 
         self.folder = folder
         files = audioFiles
+        selectedFile = audioFiles.first
         showToast(
             audioFiles.count == 1
                 ? "Opened 1 file"
@@ -47,9 +50,22 @@ final class Library: ObservableObject {
         return true
     }
 
+    func remove(_ file: URL) {
+        guard let index = files.firstIndex(of: file) else { return }
+        files.remove(at: index)
+        guard !files.isEmpty else {
+            clear()
+            return
+        }
+        if selectedFile == file {
+            selectedFile = files[min(index, files.count - 1)]
+        }
+    }
+
     func clear() {
         folder = nil
         files = []
+        selectedFile = nil
     }
 
     private func showToast(_ message: String) {

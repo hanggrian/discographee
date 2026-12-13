@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openFolder(_ sender: Any?) {
         showMainWindow()
-        mainWindowController?.presentOpenPanel()
+        mainWindowController?.openFolder()
     }
 
     @objc func clearFiles(_ sender: Any?) {

@@ -4,61 +4,49 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @ObservedObject var library: Library
     let openFolder: () -> Void
-    let clearFiles: () -> Void
 
     @State private var isDropTargeted = false
 
     var body: some View {
         ZStack {
-            if let folder = library.folder {
-                LibraryView(
-                    folder: folder,
-                    files: library.files,
-                    openFolder: openFolder,
-                    clearFiles: clearFiles,
-                )
-            } else {
-                EmptyStateView(openFolder: openFolder)
-            }
-
             if isDropTargeted {
                 DropTargetOverlay()
+            } else {
+                content
             }
-        }
-        .frame(minWidth: 400, minHeight: 480)
+        }.frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
             if let toast = library.toast {
                 ToastView(toast: toast)
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-        }
-        .animation(.easeInOut(duration: 0.2), value: library.toast)
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            handleDrop(providers)
-        }
-    }
-
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard let provider = providers.first else { return false }
-
-        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-            let url: URL?
-            if let data = item as? Data {
-                url = URL(dataRepresentation: data, relativeTo: nil)
-            } else if let item = item as? NSURL {
-                url = item as URL
-            } else {
-                url = nil
-            }
-
-            guard let url else { return }
-            Task { @MainActor in
+        }.animation(.easeInOut(duration: 0.2), value: library.toast)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first else { return false }
+            return library.open(url)
+        } isTargeted: {
+            isDropTargeted = $0
+        }.fileImporter(
+            isPresented: $library.isImportingFolder,
+            allowedContentTypes: [.folder],
+        ) { result in
+            if case .success(let url) = result {
                 library.open(url)
             }
         }
-        return true
     }
+
+    @ViewBuilder
+    private var content: some View {
+        if library.folder == nil {
+            EmptyStateView(openFolder: openFolder)
+        } else {
+            Color.clear
+        }
+    }
+
 }
 
 private struct ToastView: View {
@@ -83,8 +71,7 @@ private struct DropTargetOverlay: View {
             .strokeBorder(
                 Color.accentColor,
                 style: StrokeStyle(lineWidth: 3, dash: [8]),
-            )
-            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            ).background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 Label(
                     "Drop an album folder to add them to the file list",
@@ -92,8 +79,7 @@ private struct DropTargetOverlay: View {
                 )
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.tint)
-            }
-            .padding(16)
+            }.padding(16)
             .allowsHitTesting(false)
     }
 }

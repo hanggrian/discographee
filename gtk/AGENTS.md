@@ -23,8 +23,8 @@ sudo meson install -C build
 
 The Python bindings load `libdiscographee-core` through ctypes; set
 `DISCOGRAPHEE_CORE_LIB` to an explicit path when it is not installed in the
-default search path. The `make run-gtk` recipe in the repository root builds
-both projects into `/tmp/discographee`.
+default search path. The `make run` recipe in the repository root builds both
+projects into `/tmp/discographee`.
 
 ## Development environment
 
@@ -44,13 +44,14 @@ the system and the rest of the shared logic lives in the C core.
 From the repository root:
 
 ```sh
-make run-gtk
+make run
 ```
 
-The recipe installs the app into `/tmp/discographee` and registers the desktop
-entry, icons, and D-Bus service in `~/.local/share` so that the app icon shows
-up in the app grid, in the dock, and in the About dialog. The app itself is
-launched with `XDG_DATA_DIRS` pointing at the install prefix.
+The `run` recipe detects the operating system and, on Linux, installs the app
+into `/tmp/discographee` and registers the desktop entry, icons, and D-Bus
+service in `~/.local/share` so that the app icon shows up in the app grid, in
+the dock, and in the About dialog. The app itself is launched with
+`XDG_DATA_DIRS` pointing at the install prefix.
 
 ## Build and install
 

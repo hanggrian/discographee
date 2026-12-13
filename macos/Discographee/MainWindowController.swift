@@ -3,32 +3,57 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class MainWindowController: NSWindowController {
+final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolbarItemValidation {
     private static let frameAutosaveName = "DiscographeeMainWindow"
 
     let library = Library()
     private var cancellables: Set<AnyCancellable> = []
+    private var toolbar: NSToolbar?
+    private var sidebarItem: NSSplitViewItem?
 
     init() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false,
-        )
+        let window =
+            NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                backing: .buffered,
+                defer: false,
+            )
         super.init(window: window)
 
         window.title = AppInfo.name
-        window.minSize = NSSize(width: 400, height: 480)
+        window.minSize = NSSize(width: 600, height: 421)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        let hostingController = NSHostingController(rootView: makeContentView())
-        // Keep the window independent of the SwiftUI content's fitting size.
-        // Otherwise, switching between empty and library states resizes it.
-        hostingController.sizingOptions = []
-        window.contentViewController = hostingController
-        // Assigning the controller still adopts the view's fitting size once
-        window.setContentSize(NSSize(width: 1000, height: 700))
+        // Frame autosave is handled explicitly. Also keep AppKit state
+        // restoration from resurrecting stale window sizes.
+        window.isRestorable = false
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        let toolbar = NSToolbar(identifier: "MainToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        self.toolbar = toolbar
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
+
+        let sidebarItem =
+            NSSplitViewItem(sidebarWithViewController: hostingController(
+                SidebarView(library: library),
+            ))
+        sidebarItem.minimumThickness = 200
+        sidebarItem.maximumThickness = 320
+        sidebarItem.canCollapse = true
+        self.sidebarItem = sidebarItem
+
+        let detailItem = NSSplitViewItem(viewController: hostingController(makeContentView()))
+        detailItem.minimumThickness = 400
+
+        let splitController = NSSplitViewController()
+        splitController.addSplitViewItem(sidebarItem)
+        splitController.addSplitViewItem(detailItem)
+        window.contentViewController = splitController
+        window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
         if !window.setFrameUsingName(Self.frameAutosaveName) {
             window.center()
         }
@@ -41,31 +66,34 @@ final class MainWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func presentOpenPanel() {
-        guard let window else { return }
-
-        let panel = NSOpenPanel()
-        panel.title = "Open Folder"
-        panel.message = "Choose an album folder to edit its metadata."
-        panel.prompt = "Open"
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.beginSheetModal(for: window) { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            self?.library.open(url)
-        }
+    func openFolder() {
+        // Presented by ContentView's SwiftUI fileImporter.
+        library.isImportingFolder = true
     }
 
     func clearFiles() {
         library.clear()
     }
 
+    /// Hosts SwiftUI content without letting its fitting size participate in
+    /// the window's Auto Layout, which would otherwise raise the window's
+    /// minimum height to whatever the current content wants.
+    private func hostingController(_ content: some View) -> NSViewController {
+        let controller = NSViewController()
+        let container = NoIntrinsicSizeView()
+        controller.view = container
+
+        let hostingView = NSHostingView(rootView: content)
+        hostingView.frame = container.bounds
+        hostingView.autoresizingMask = [.width, .height]
+        container.addSubview(hostingView)
+        return controller
+    }
+
     private func makeContentView() -> ContentView {
         ContentView(
             library: library,
-            openFolder: { [weak self] in self?.presentOpenPanel() },
-            clearFiles: { [weak self] in self?.clearFiles() },
+            openFolder: { [weak self] in self?.openFolder() },
         )
     }
 
@@ -76,12 +104,159 @@ final class MainWindowController: NSWindowController {
             .receive(on: RunLoop.main)
             .sink { [weak self] folder, files in
                 guard let self, let window = self.window else { return }
-                window.representedURL = folder
-                if folder != nil {
-                    window.subtitle = files.count == 1 ? "1 file" : "\(files.count) files"
-                } else {
-                    window.subtitle = ""
-                }
+                window.title = folder?.lastPathComponent ?? AppInfo.name
+                window.subtitle =
+                    folder.map { _ in
+                        files.count == 1 ? "1 audio file" : "\(files.count) audio files"
+                    } ?? ""
+                let group =
+                    self.toolbar?.items.first {
+                        $0.itemIdentifier == .fileActions
+                    } as? NSToolbarItemGroup
+                group?.subitems.first?.isEnabled = !files.isEmpty
+                updateChrome(hasFolder: folder != nil)
             }.store(in: &cancellables)
     }
+
+    /// Shows the header only while a folder is open. The empty state runs
+    /// without a header and with the sidebar collapsed.
+    private func updateChrome(hasFolder: Bool) {
+        guard let window, let toolbar else { return }
+        sidebarItem?.isCollapsed = !hasFolder
+        window.toolbar = hasFolder ? toolbar : nil
+        window.titleVisibility = hasFolder ? .visible : .hidden
+        // AppKit raises the window minimum by the toolbar chrome delta
+        // (20 pt) when the unified toolbar is attached, so compensate to
+        // keep the window collapsible to 421 pt
+        window.minSize = NSSize(width: 600, height: hasFolder ? 401 : 421)
+    }
+
+    // MARK: - Toolbar
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [
+            .toggleSidebar,
+            .sidebarTrackingSeparator,
+            .flexibleSpace,
+            .openFolder,
+            .fileActions,
+            .saveFiles,
+        ]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool,
+    ) -> NSToolbarItem? {
+        switch itemIdentifier {
+        case .toggleSidebar,
+             .sidebarTrackingSeparator:
+            // System-provided items.
+            return nil
+        case .openFolder:
+            return makeItem(
+                identifier: .openFolder,
+                label: "Open Folder",
+                systemImage: "folder",
+                action: #selector(openFolderAction(_:)),
+            )
+        case .fileActions:
+            return makeFileActionsGroup()
+        case .saveFiles:
+            let item =
+                makeItem(
+                    identifier: .saveFiles,
+                    label: "Save",
+                    systemImage: "square.and.arrow.down",
+                    action: nil,
+                )
+            item.isEnabled = false
+            return item
+        default:
+            return nil
+        }
+    }
+
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+        switch item.itemIdentifier {
+        case .clearFiles:
+            return !library.files.isEmpty
+        case .syncMetadata, .saveFiles:
+            return false
+        default:
+            return true
+        }
+    }
+
+    @objc private func openFolderAction(_ sender: Any?) {
+        openFolder()
+    }
+
+    @objc private func clearFilesAction(_ sender: Any?) {
+        clearFiles()
+    }
+
+    private func makeItem(
+        identifier: NSToolbarItem.Identifier,
+        label: String,
+        systemImage: String,
+        action: Selector?,
+    ) -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = label
+        item.paletteLabel = label
+        item.image = NSImage(systemSymbolName: systemImage, accessibilityDescription: label)
+        item.target = self
+        item.action = action
+        return item
+    }
+
+    private func makeFileActionsGroup() -> NSToolbarItemGroup {
+        let clearImage =
+            NSImage(systemSymbolName: "trash", accessibilityDescription: "Clear files")!
+        let syncImage =
+            NSImage(
+                systemSymbolName: "arrow.triangle.2.circlepath",
+                accessibilityDescription: "Sync metadata",
+            )!
+        let group =
+            NSToolbarItemGroup(
+                itemIdentifier: .fileActions,
+                images: [clearImage, syncImage],
+                selectionMode: .momentary,
+                labels: ["Clear files", "Sync metadata"],
+                target: self,
+                action: #selector(fileActionsClicked(_:)),
+            )
+        group.label = "File Actions"
+        group.paletteLabel = "File Actions"
+        // Sync is a placeholder until the metadata editor lands.
+        group.subitems.last?.isEnabled = false
+        return group
+    }
+
+    @objc private func fileActionsClicked(_ sender: NSToolbarItemGroup) {
+        if sender.selectedIndex == 0 {
+            clearFiles()
+        }
+    }
+}
+
+private final class NoIntrinsicSizeView: NSView {
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
+}
+
+extension NSToolbarItem.Identifier {
+    static let openFolder = NSToolbarItem.Identifier("OpenFolder")
+    static let fileActions = NSToolbarItem.Identifier("FileActions")
+    static let clearFiles = NSToolbarItem.Identifier("ClearFiles")
+    static let syncMetadata = NSToolbarItem.Identifier("SyncMetadata")
+    static let saveFiles = NSToolbarItem.Identifier("SaveFiles")
 }
