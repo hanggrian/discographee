@@ -24,6 +24,36 @@ systems. Pass a folder to open it directly:
 make run ARGS="$HOME/Music/Album"
 ```
 
+## Test
+
+From the repository root:
+
+```sh
+make test
+```
+
+Like the GTK suite in `gtk/tests/`, the target runs unit tests per custom
+widget without showing the app. XCTest lives in `DiscographeeTests/` as a
+standalone bundle: it compiles the app sources directly (minus
+`DiscographeeApp.swift`), so no app is launched and it reports through
+`xcodebuild test -scheme DiscographeeTests`. The bundle links the same shared
+core library as the app, which `make test` builds first.
+
+SwiftUI views are not introspectable, so the tests combine three techniques:
+
+- `fittingSize` assertions for widget geometry (for example the 196 pt empty
+  artwork versus the sidebar-width cover)
+- the AppKit views behind `NSViewRepresentable` wrappers (`NSSearchField`,
+  `HoverArea.HoverView`, `NSVisualEffectView`), found through the hosting
+  view's subview tree
+- rendering widgets into bitmaps (`NSHostingView.cacheDisplay`) and comparing
+  pixels to prove state changes such as the modified indicator, hover
+  highlights, and layout swaps
+
+Every custom widget has a matching `*Tests.swift` file, next to model tests
+for `Library`, `TrackFile`, `Artwork`, `FileInfo`, and `Settings`, and app
+level tests for the menus, main window chrome, and the Settings window.
+
 ## Frameworks
 
 - The app shell stays AppKit: `NSApplication` lifecycle, windows, split view,

@@ -247,6 +247,7 @@ static void test_file_info_empty_file(void) {
 
 static void test_lyrics_sidecar(void) {
     char *dir = test_make_temp_dir();
+    gboolean case_sensitive = test_filesystem_is_case_sensitive(dir);
     char *track = test_temp_file(dir, "track.mp3");
     char *lower = test_temp_file(dir, "track.lrc");
     char *upper = test_temp_file(dir, "track.LRC");
@@ -275,7 +276,10 @@ static void test_lyrics_sidecar(void) {
     test_write_file(upper, "uppercase");
     g_assert_cmpint(dc_write_lyrics(track, "updated"), ==, 0);
     g_assert_true(g_file_test(upper, G_FILE_TEST_IS_REGULAR));
-    g_assert_false(g_file_test(lower, G_FILE_TEST_EXISTS));
+    if (case_sensitive) {
+        // Both names resolve to one file on case-insensitive filesystems
+        g_assert_false(g_file_test(lower, G_FILE_TEST_EXISTS));
+    }
 
     g_assert_cmpint(dc_write_lyrics(track, ""), ==, 0);
     g_assert_false(g_file_test(upper, G_FILE_TEST_EXISTS));

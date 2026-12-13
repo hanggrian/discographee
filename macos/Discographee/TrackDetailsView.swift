@@ -34,11 +34,11 @@ struct TrackDetailsView: View {
 
                     Section {
                         HStack(spacing: 24) {
-                            TextField("Number", text: binding(.trackNumber))
+                            NumberField(title: "Number", text: binding(.trackNumber))
                                 .frame(maxWidth: .infinity)
-                            TextField("Total", text: binding(.trackTotal))
+                            NumberField(title: "Total", text: binding(.trackTotal))
                                 .frame(maxWidth: .infinity)
-                            TextField("Disc", text: binding(.discNumber))
+                            NumberField(title: "Disc", text: binding(.discNumber))
                                 .frame(maxWidth: .infinity)
                         }
                     }

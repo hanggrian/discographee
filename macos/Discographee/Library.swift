@@ -259,6 +259,9 @@ final class Library: ObservableObject {
         let artist = (data["artists"] as? [String] ?? []).joined(separator: ", ")
         let genre = (data["genres"] as? [String] ?? []).joined(separator: "; ")
         let trackTotal = data["track_total"] as? Int ?? 0
+        let releaseID = data["id"] as? String ?? ""
+        let releaseGroupID = data["release_group_id"] as? String ?? ""
+        let releaseArtistID = (data["artist_ids"] as? [String])?.first ?? ""
         var date = data["date"] as? String ?? ""
         if !date.isEmpty, UserDefaults.standard.bool(forKey: SettingsKeys.shortReleaseDate) {
             date = String(date.prefix(4))
@@ -303,6 +306,9 @@ final class Library: ObservableObject {
             if trackTotal > 0 {
                 file.setTagValue(.trackTotal, String(trackTotal))
             }
+            setMusicBrainzID(.albumId, releaseID, on: file)
+            setMusicBrainzID(.releaseGroupId, releaseGroupID, on: file)
+            setMusicBrainzID(.albumArtistId, releaseArtistID, on: file)
             if let track {
                 file.setTagValue(.trackNumber, trackNumber(of: track))
                 if let disc = track["disc"] as? Int {
@@ -315,6 +321,13 @@ final class Library: ObservableObject {
                 if !trackArtist.isEmpty {
                     file.setTagValue(.artist, trackArtist)
                 }
+                setMusicBrainzID(.releaseTrackId, track["id"] as? String ?? "", on: file)
+                setMusicBrainzID(.trackId, track["recording_id"] as? String ?? "", on: file)
+                setMusicBrainzID(
+                    .artistId,
+                    (track["artist_ids"] as? [String])?.first ?? "",
+                    on: file,
+                )
             }
         }
         return files.count
@@ -322,6 +335,8 @@ final class Library: ObservableObject {
 
     private func applyRecording(_ data: [String: Any]) -> Int {
         let artist = (data["artists"] as? [String] ?? []).joined(separator: ", ")
+        let recordingID = data["id"] as? String ?? ""
+        let artistID = (data["artist_ids"] as? [String])?.first ?? ""
         for file in files {
             if let title = data["title"] as? String, !title.isEmpty {
                 file.setTagValue(.title, title)
@@ -329,8 +344,15 @@ final class Library: ObservableObject {
             if !artist.isEmpty {
                 file.setTagValue(.artist, artist)
             }
+            setMusicBrainzID(.trackId, recordingID, on: file)
+            setMusicBrainzID(.artistId, artistID, on: file)
         }
         return files.count
+    }
+
+    private func setMusicBrainzID(_ field: TrackFile.Field, _ value: String, on file: TrackFile) {
+        guard !value.isEmpty else { return }
+        file.setTagValue(field, value)
     }
 
     private func trackNumber(of track: [String: Any]) -> String {
@@ -352,8 +374,9 @@ final class Library: ObservableObject {
             file.loadTags()
             let album = file.tagValue(.album).trimmingCharacters(in: .whitespaces)
             let albumArtist = file.tagValue(.albumArtist).trimmingCharacters(in: .whitespaces)
-            let artist = (albumArtist.isEmpty ? file.tagValue(.artist) : albumArtist)
-                .trimmingCharacters(in: .whitespaces)
+            let artist =
+                (albumArtist.isEmpty ? file.tagValue(.artist) : albumArtist)
+                    .trimmingCharacters(in: .whitespaces)
             if !album.isEmpty, !artist.isEmpty {
                 return (artist, album)
             }
@@ -367,63 +390,47 @@ final class Library: ObservableObject {
         guard !isDownloadingArtwork, artworkURL == nil, let file = selectedFile else { return }
         file.loadTags()
 
-        let size = UserDefaults.standard.string(forKey: SettingsKeys.coverArtSize)
-            ?? CoverArtSize.px1200.rawValue
+        let size =
+            UserDefaults.standard.string(forKey: SettingsKeys.coverArtSize)
+                ?? CoverArtSize.px1200.rawValue
         let folder = file.folder.path
-
         let releaseID = file.tagValue(.albumId).trimmingCharacters(in: .whitespaces)
-        if !releaseID.isEmpty {
-            startCoverDownload(entity: "release", mbid: releaseID, size: size, folder: folder)
-            return
-        }
         let groupID = file.tagValue(.releaseGroupId).trimmingCharacters(in: .whitespaces)
-        if !groupID.isEmpty {
-            startCoverDownload(entity: "release-group", mbid: groupID, size: size, folder: folder)
+        let terms = coverSearchTerms(file)
+        guard !releaseID.isEmpty || !groupID.isEmpty || terms != nil else {
+            dialog = .noMusicBrainzID
             return
         }
-        if let terms = coverSearchTerms(file) {
-            startCoverSearch(artist: terms.artist, album: terms.album, size: size, folder: folder)
-        } else {
-            dialog = .noMusicBrainzID
+
+        // The core tries the release, its release group, then search results
+        isDownloadingArtwork = true
+        Task {
+            let path =
+                await Task.detached {
+                    Core.downloadCover(
+                        releaseID: releaseID,
+                        releaseGroupID: groupID,
+                        artist: terms?.artist ?? "",
+                        album: terms?.album ?? "",
+                        size: size,
+                        folder: folder,
+                    )
+                }.value
+            finishCoverDownload(path)
         }
+
     }
 
     private func coverSearchTerms(_ file: TrackFile) -> (artist: String, album: String)? {
         let album = file.tagValue(.album).trimmingCharacters(in: .whitespaces)
         let albumArtist = file.tagValue(.albumArtist).trimmingCharacters(in: .whitespaces)
-        let artist = (albumArtist.isEmpty ? file.tagValue(.artist) : albumArtist)
-            .trimmingCharacters(in: .whitespaces)
+        let artist =
+            (albumArtist.isEmpty ? file.tagValue(.artist) : albumArtist)
+                .trimmingCharacters(in: .whitespaces)
         if !album.isEmpty, !artist.isEmpty {
             return (artist, album)
         }
         return musicBrainzSearchTerms()
-    }
-
-    private func startCoverDownload(entity: String, mbid: String, size: String, folder: String) {
-        isDownloadingArtwork = true
-        Task {
-            let path = await Task.detached {
-                Core.downloadCover(entity: entity, mbid: mbid, size: size, folder: folder)
-            }.value
-            finishCoverDownload(path)
-        }
-    }
-
-    private func startCoverSearch(artist: String, album: String, size: String, folder: String) {
-        isDownloadingArtwork = true
-        Task {
-            let results = await Task.detached {
-                Core.searchReleases(artist: artist, album: album)
-            }.value
-            guard let mbid = results.first?["id"] as? String else {
-                finishCoverDownload(nil)
-                return
-            }
-            let path = await Task.detached {
-                Core.downloadCover(entity: "release", mbid: mbid, size: size, folder: folder)
-            }.value
-            finishCoverDownload(path)
-        }
     }
 
     private func finishCoverDownload(_ path: String?) {
@@ -442,7 +449,8 @@ final class Library: ObservableObject {
         fileObservers.removeAll()
         refreshState()
         for file in files {
-            file.objectWillChange
+            file
+                .objectWillChange
                 .receive(on: RunLoop.main)
                 .sink { [weak self] _ in
                     DispatchQueue.main.async { self?.refreshState() }

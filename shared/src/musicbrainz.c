@@ -17,7 +17,7 @@
 #define USER_AGENT "Discographee/0.1.0 ( https://github.com/hanggrian/discographee )"
 #define API_URL "https://musicbrainz.org/ws/2"
 #define REQUEST_TIMEOUT_SECONDS 15L
-#define MAX_ATTEMPTS 3
+#define MAX_ATTEMPTS 5
 #define MIN_REQUEST_INTERVAL_MS 1000
 #define MAX_TRACKS 1000
 #define MAX_COVER_BYTES (16 * 1024 * 1024)
@@ -278,6 +278,23 @@ static json_t *artist_names(json_t *credits) {
     return names;
 }
 
+static json_t *artist_ids(json_t *credits) {
+    json_t *ids = json_array();
+    if (!json_is_array(credits)) {
+        return ids;
+    }
+    size_t index;
+    json_t *credit;
+    json_array_foreach(credits, index, credit) {
+        json_t *artist = json_object_get(credit, "artist");
+        json_t *id = json_object_get(artist, "id");
+        if (json_is_string(id)) {
+            json_array_append_new(ids, json_string(json_string_value(id)));
+        }
+    }
+    return ids;
+}
+
 static char *dump_json(json_t *root) {
     char *text = json_dumps(root, JSON_COMPACT | JSON_ENSURE_ASCII);
     json_decref(root);
@@ -287,7 +304,7 @@ static char *dump_json(json_t *root) {
     return text;
 }
 
-char *dc_mb_search_release_json(const char *artist, const char *album) {
+static json_t *search_release_results(const char *artist, const char *album) {
     if (artist == NULL || album == NULL) {
         dc_set_error("Artist and album are required");
         return NULL;
@@ -357,6 +374,14 @@ char *dc_mb_search_release_json(const char *artist, const char *album) {
 
     json_t *root = json_object();
     json_object_set_new(root, "releases", releases);
+    return root;
+}
+
+char *dc_mb_search_release_json(const char *artist, const char *album) {
+    json_t *root = search_release_results(artist, album);
+    if (root == NULL) {
+        return NULL;
+    }
     return dump_json(root);
 }
 
@@ -413,12 +438,16 @@ char *dc_mb_lookup_release_json(const char *mbid) {
         "release_group",
         json_string(json_is_string(group_title) ? json_string_value(group_title) : "")
     );
-
+    json_t *group_id = json_object_get(release_group, "id");
     json_object_set_new(
         root,
-        "artists",
-        artist_names(json_object_get(payload, "artist-credit"))
+        "release_group_id",
+        json_string(json_is_string(group_id) ? json_string_value(group_id) : "")
     );
+
+    json_t *release_credits = json_object_get(payload, "artist-credit");
+    json_object_set_new(root, "artists", artist_names(release_credits));
+    json_object_set_new(root, "artist_ids", artist_ids(release_credits));
 
     json_t *genres = json_array();
     json_t *group_genres = json_object_get(release_group, "genres");
@@ -466,6 +495,13 @@ char *dc_mb_lookup_release_json(const char *mbid) {
                 json_is_integer(length) ? json_integer(json_integer_value(length)) : json_null()
             );
 
+            json_t *track_id = json_object_get(track, "id");
+            json_object_set_new(
+                item,
+                "id",
+                json_string(json_is_string(track_id) ? json_string_value(track_id) : "")
+            );
+
             json_t *recording = json_object_get(track, "recording");
             json_t *recording_id = json_object_get(recording, "id");
             json_object_set_new(
@@ -474,11 +510,9 @@ char *dc_mb_lookup_release_json(const char *mbid) {
                 json_string(json_is_string(recording_id) ? json_string_value(recording_id) : "")
             );
 
-            json_object_set_new(
-                item,
-                "artists",
-                artist_names(json_object_get(track, "artist-credit"))
-            );
+            json_t *track_credits = json_object_get(track, "artist-credit");
+            json_object_set_new(item, "artists", artist_names(track_credits));
+            json_object_set_new(item, "artist_ids", artist_ids(track_credits));
 
             json_array_append_new(tracks, item);
             track_total++;
@@ -535,11 +569,9 @@ char *dc_mb_lookup_recording_json(const char *mbid) {
         "length",
         json_is_integer(length) ? json_integer(json_integer_value(length)) : json_null()
     );
-    json_object_set_new(
-        root,
-        "artists",
-        artist_names(json_object_get(payload, "artist-credit"))
-    );
+    json_t *credits = json_object_get(payload, "artist-credit");
+    json_object_set_new(root, "artists", artist_names(credits));
+    json_object_set_new(root, "artist_ids", artist_ids(credits));
 
     json_decref(payload);
     return dump_json(root);
@@ -556,31 +588,28 @@ static const char *image_extension(const char *data, size_t size) {
     return NULL;
 }
 
-char *dc_mb_download_cover_json(const char *entity, const char *mbid,
-                                const char *size, const char *folder) {
-    if (entity == NULL || mbid == NULL || folder == NULL) {
-        dc_set_error("Cover art entity, MusicBrainz ID and folder are required");
+static const char *cover_size_value(const char *size) {
+    if (size == NULL || *size == '\0') {
+        return "500";
+    }
+    if (strcmp(size, "250") != 0 && strcmp(size, "500") != 0 &&
+        strcmp(size, "1200") != 0) {
+        dc_set_error("Unsupported cover art size: %s", size);
         return NULL;
     }
-    if (strcmp(entity, "release") != 0 && strcmp(entity, "release-group") != 0) {
-        dc_set_error("Unsupported cover art entity: %s", entity);
-        return NULL;
-    }
-    if (*mbid == '\0' || strchr(mbid, '/') != NULL) {
+    return size;
+}
+
+static const char *cover_required_id(const char *mbid) {
+    if (mbid == NULL || *mbid == '\0' || strchr(mbid, '/') != NULL) {
         dc_set_error("Invalid MusicBrainz ID");
         return NULL;
     }
+    return mbid;
+}
 
-    const char *cover_size = size;
-    if (cover_size == NULL || *cover_size == '\0') {
-        cover_size = "500";
-    }
-    if (strcmp(cover_size, "250") != 0 && strcmp(cover_size, "500") != 0 &&
-        strcmp(cover_size, "1200") != 0) {
-        dc_set_error("Unsupported cover art size: %s", cover_size);
-        return NULL;
-    }
-
+static char *download_cover(const char *entity, const char *mbid,
+                            const char *cover_size, const char *folder) {
     const char *base_url = cover_art_url();
     size_t url_length = strlen(base_url) + strlen(entity) + strlen(mbid) +
                         strlen(cover_size) + 16;
@@ -647,4 +676,135 @@ char *dc_mb_download_cover_json(const char *entity, const char *mbid,
     json_object_set_new(root, "path", json_string(path));
     free(path);
     return dump_json(root);
+}
+
+char *dc_mb_download_cover_json(const char *entity, const char *mbid,
+                                const char *size, const char *folder) {
+    if (entity == NULL || mbid == NULL || folder == NULL) {
+        dc_set_error("Cover art entity, MusicBrainz ID and folder are required");
+        return NULL;
+    }
+    if (strcmp(entity, "release") != 0 && strcmp(entity, "release-group") != 0) {
+        dc_set_error("Unsupported cover art entity: %s", entity);
+        return NULL;
+    }
+    if (cover_required_id(mbid) == NULL) {
+        return NULL;
+    }
+    const char *cover_size = cover_size_value(size);
+    if (cover_size == NULL) {
+        return NULL;
+    }
+    return download_cover(entity, mbid, cover_size, folder);
+}
+
+#define MAX_COVER_SEARCH_CANDIDATES 5
+#define ERROR_BUFFER_SIZE 512
+
+static int is_missing_cover_error(void) {
+    return strcmp(dc_last_error(), "No cover art found") == 0;
+}
+
+static void remember_error(char *buffer) {
+    snprintf(buffer, ERROR_BUFFER_SIZE, "%s", dc_last_error());
+}
+
+char *dc_mb_download_cover_search_json(const char *release_id,
+                                       const char *release_group_id,
+                                       const char *artist, const char *album,
+                                       const char *size, const char *folder) {
+    if (folder == NULL) {
+        dc_set_error("Cover art folder is required");
+        return NULL;
+    }
+    const char *cover_size = cover_size_value(size);
+    if (cover_size == NULL) {
+        return NULL;
+    }
+    if (release_id != NULL && *release_id != '\0' &&
+        cover_required_id(release_id) == NULL) {
+        return NULL;
+    }
+    if (release_group_id != NULL && *release_group_id != '\0' &&
+        cover_required_id(release_group_id) == NULL) {
+        return NULL;
+    }
+
+    int has_terms = artist != NULL && *artist != '\0' &&
+                         album != NULL && *album != '\0';
+    if (!has_terms && (release_id == NULL || *release_id == '\0') &&
+        (release_group_id == NULL || *release_group_id == '\0')) {
+        dc_set_error("MusicBrainz ID or artist and album are required");
+        return NULL;
+    }
+
+    char last_error[ERROR_BUFFER_SIZE] = "";
+
+    if (release_id != NULL && *release_id != '\0') {
+        char *result = download_cover("release", release_id, cover_size, folder);
+        if (result != NULL) {
+            return result;
+        }
+        remember_error(last_error);
+        if (!is_missing_cover_error()) {
+            return NULL;
+        }
+    }
+    if (release_group_id != NULL && *release_group_id != '\0') {
+        char *result =
+                download_cover("release-group", release_group_id, cover_size, folder);
+        if (result != NULL) {
+            return result;
+        }
+        remember_error(last_error);
+        if (!is_missing_cover_error()) {
+            return NULL;
+        }
+    }
+
+    if (!has_terms) {
+        dc_set_error("%s", last_error);
+        return NULL;
+    }
+
+    /* Walk the search results until one release has cover art. */
+    json_t *search = search_release_results(artist, album);
+    if (search == NULL) {
+        return NULL;
+    }
+    json_t *releases = json_object_get(search, "releases");
+    size_t index;
+    json_t *release;
+    int tried = 0;
+    json_array_foreach(releases, index, release) {
+        if (tried >= MAX_COVER_SEARCH_CANDIDATES) {
+            break;
+        }
+        json_t *id = json_object_get(release, "id");
+        if (!json_is_string(id) || *json_string_value(id) == '\0' ||
+            strchr(json_string_value(id), '/') != NULL) {
+            continue;
+        }
+        tried++;
+        char *result = download_cover(
+            "release", json_string_value(id), cover_size, folder
+        );
+        if (result != NULL) {
+            json_decref(search);
+            return result;
+        }
+        remember_error(last_error);
+        if (!is_missing_cover_error()) {
+            json_decref(search);
+            return NULL;
+        }
+    }
+    json_decref(search);
+
+    if (tried == 0) {
+        dc_set_error("No releases found");
+        return NULL;
+    }
+    dc_set_error("%s", last_error);
+    return NULL;
 }

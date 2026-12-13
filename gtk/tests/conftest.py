@@ -147,3 +147,12 @@ def file_list_item():
     widget = DiscographeeFileListItem()
     yield widget
     widget.unparent()
+
+
+@pytest.fixture
+def number_entry():
+    from discographee.numberentry import NumberEntryRow
+
+    widget = NumberEntryRow()
+    yield widget
+    widget.unparent()

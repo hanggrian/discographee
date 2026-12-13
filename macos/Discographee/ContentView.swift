@@ -14,7 +14,7 @@ struct ContentView: View {
             } else {
                 content
             }
-        }.frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
+        }.frame(minWidth: 448, maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
             if let toast = library.toast {

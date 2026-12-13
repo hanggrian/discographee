@@ -28,19 +28,24 @@ static const char RELEASE_RESPONSE[] =
     "\"country\":\"US\","
     "\"status\":\"Official\","
     "\"release-group\":{"
+    "\"id\":\"group-1\","
     "\"title\":\"Fixture Group\","
     "\"genres\":[{\"name\":\"Rock\"},{\"name\":\"Pop\"}]"
     "},"
-    "\"artist-credit\":[{\"name\":\"Fixture Artist\"}],"
+    "\"artist-credit\":[{\"name\":\"Fixture Artist\","
+    "\"artist\":{\"id\":\"artist-1\"}}],"
     "\"media\":[{\"position\":1,\"tracks\":["
     "{"
+    "\"id\":\"track-1\","
     "\"number\":\"1\","
     "\"title\":\"First Track\","
     "\"length\":123000,"
     "\"recording\":{\"id\":\"recording-1\"},"
-    "\"artist-credit\":[{\"name\":\"Featured Artist\"}]"
+    "\"artist-credit\":[{\"name\":\"Featured Artist\","
+    "\"artist\":{\"id\":\"artist-2\"}}]"
     "},"
     "{"
+    "\"id\":\"track-2\","
     "\"number\":\"2\","
     "\"title\":\"Second Track\","
     "\"length\":null,"
@@ -54,7 +59,8 @@ static const char RECORDING_RESPONSE[] =
     "\"id\":\"recording-1\","
     "\"title\":\"First Track\","
     "\"length\":123000,"
-    "\"artist-credit\":[{\"name\":\"Fixture Artist\"}]"
+    "\"artist-credit\":[{\"name\":\"Fixture Artist\","
+    "\"artist\":{\"id\":\"artist-1\"}}]"
     "}";
 
 static const guint8 PNG_DATA[] = {
@@ -130,7 +136,8 @@ static void handle_connection(int fd) {
     }
 
     if (strstr(path, "/front-") != NULL) {
-        if (strstr(path, "missing") != NULL) {
+        if (strstr(path, "missing") != NULL ||
+            strstr(path, "release-1") != NULL) {
             send_response(fd, 404, "text/plain", "no cover", 8);
         } else {
             send_response(fd, 200, "image/png", PNG_DATA, sizeof PNG_DATA);
@@ -353,6 +360,11 @@ static void test_lookup_release_response(void) {
         ==,
         "Fixture Group"
     );
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "release_group_id")),
+        ==,
+        "group-1"
+    );
 
     json_t *artists = json_object_get(root, "artists");
     g_assert_cmpuint(json_array_size(artists), ==, 1);
@@ -360,6 +372,13 @@ static void test_lookup_release_response(void) {
         json_string_value(json_array_get(artists, 0)),
         ==,
         "Fixture Artist"
+    );
+    json_t *artist_ids = json_object_get(root, "artist_ids");
+    g_assert_cmpuint(json_array_size(artist_ids), ==, 1);
+    g_assert_cmpstr(
+        json_string_value(json_array_get(artist_ids, 0)),
+        ==,
+        "artist-1"
     );
 
     json_t *genres = json_object_get(root, "genres");
@@ -391,6 +410,11 @@ static void test_lookup_release_response(void) {
         123000
     );
     g_assert_cmpstr(
+        json_string_value(json_object_get(first, "id")),
+        ==,
+        "track-1"
+    );
+    g_assert_cmpstr(
         json_string_value(json_object_get(first, "recording_id")),
         ==,
         "recording-1"
@@ -401,6 +425,13 @@ static void test_lookup_release_response(void) {
         json_string_value(json_array_get(track_artists, 0)),
         ==,
         "Featured Artist"
+    );
+    json_t *track_artist_ids = json_object_get(first, "artist_ids");
+    g_assert_cmpuint(json_array_size(track_artist_ids), ==, 1);
+    g_assert_cmpstr(
+        json_string_value(json_array_get(track_artist_ids, 0)),
+        ==,
+        "artist-2"
     );
     g_assert_true(
         json_is_null(json_object_get(json_array_get(tracks, 1), "length"))
@@ -434,6 +465,13 @@ static void test_lookup_recording_response(void) {
         ==,
         "Fixture Artist"
     );
+    json_t *artist_ids = json_object_get(root, "artist_ids");
+    g_assert_cmpuint(json_array_size(artist_ids), ==, 1);
+    g_assert_cmpstr(
+        json_string_value(json_array_get(artist_ids, 0)),
+        ==,
+        "artist-1"
+    );
     json_decref(root);
 
 }
@@ -442,7 +480,7 @@ static void test_download_cover_response(void) {
     char *dir = test_make_temp_dir();
 
     json_t *root = test_parse_json(
-        dc_mb_download_cover_json("release", "release-1", "250", dir)
+        dc_mb_download_cover_json("release", "release-2", "250", dir)
     );
     char *cover_path = test_temp_file(dir, "cover.png");
     g_assert_cmpstr(
@@ -465,6 +503,89 @@ static void test_download_cover_response(void) {
         dc_mb_download_cover_json("release", "missing-release", "500", dir)
     );
     g_assert_cmpstr(dc_last_error(), ==, "No cover art found");
+
+    test_remove_tree(dir);
+    g_free(dir);
+    g_free(cover_path);
+
+}
+
+static void test_download_cover_search_response(void) {
+    char *dir = test_make_temp_dir();
+    char *cover_path = test_temp_file(dir, "cover.png");
+
+    /* A release without art falls back to the search, skipping art-less hits. */
+    json_t *root = test_parse_json(
+        dc_mb_download_cover_search_json(
+            "release-1",
+            NULL,
+            "Fixture Artist",
+            "Fixture Release",
+            "500",
+            dir
+        )
+    );
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "path")),
+        ==,
+        cover_path
+    );
+    json_decref(root);
+    g_assert_true(g_file_test(cover_path, G_FILE_TEST_EXISTS));
+    g_assert_cmpint(remove(cover_path), ==, 0);
+
+    /* The release group is tried before the search. */
+    root = test_parse_json(
+        dc_mb_download_cover_search_json(
+            NULL,
+            "group-art",
+            "Fixture Artist",
+            "Fixture Release",
+            "500",
+            dir
+        )
+    );
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "path")),
+        ==,
+        cover_path
+    );
+    json_decref(root);
+    g_assert_cmpint(remove(cover_path), ==, 0);
+
+    /* Known IDs without art and no search terms report the cover error. */
+    g_assert_null(
+        dc_mb_download_cover_search_json(
+            "release-1",
+            "missing-group",
+            NULL,
+            NULL,
+            "500",
+            dir
+        )
+    );
+    g_assert_cmpstr(dc_last_error(), ==, "No cover art found");
+
+    g_assert_null(
+        dc_mb_download_cover_search_json(NULL, NULL, NULL, NULL, "500", dir)
+    );
+    g_assert_cmpstr(
+        dc_last_error(),
+        ==,
+        "MusicBrainz ID or artist and album are required"
+    );
+
+    g_assert_null(
+        dc_mb_download_cover_search_json(
+            "release-2",
+            NULL,
+            NULL,
+            NULL,
+            "500",
+            NULL
+        )
+    );
+    g_assert_cmpstr(dc_last_error(), ==, "Cover art folder is required");
 
     test_remove_tree(dir);
     g_free(dir);
@@ -500,5 +621,9 @@ void register_musicbrainz_tests(void) {
     g_test_add_func(
         "/musicbrainz/cover/download",
         test_download_cover_response
+    );
+    g_test_add_func(
+        "/musicbrainz/cover/search",
+        test_download_cover_search_response
     );
 }

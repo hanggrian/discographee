@@ -63,6 +63,9 @@ for _name in ('dc_mb_lookup_release_json', 'dc_mb_lookup_recording_json'):
 _lib.dc_mb_download_cover_json.argtypes = [c_char_p, c_char_p, c_char_p, c_char_p]
 _lib.dc_mb_download_cover_json.restype = c_void_p
 
+_lib.dc_mb_download_cover_search_json.argtypes = [c_char_p] * 6
+_lib.dc_mb_download_cover_search_json.restype = c_void_p
+
 
 def _text(value):
     return value.encode('utf-8')
@@ -133,6 +136,19 @@ def download_cover(entity, mbid, size, folder):
         _lib.dc_mb_download_cover_json(
             _text(entity),
             _text(mbid),
+            _text(size),
+            _text(folder),
+        ),
+    )
+
+
+def download_cover_search(release_id, release_group_id, artist, album, size, folder):
+    return _parse(
+        _lib.dc_mb_download_cover_search_json(
+            _text(release_id or ''),
+            _text(release_group_id or ''),
+            _text(artist or ''),
+            _text(album or ''),
             _text(size),
             _text(folder),
         ),

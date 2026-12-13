@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-from .core import download_cover, lookup_recording, lookup_release, search_releases
+from .core import download_cover_search, lookup_recording, lookup_release, search_releases
 
 
 def run_release_search(artist, album):
@@ -20,6 +20,13 @@ def run_lookup(entity, mbid):
     return None
 
 
-def run_cover_download(entity, mbid, size, folder):
-    """Download front cover art next to the audio files, if MusicBrainz has it."""
-    return download_cover(entity, mbid, size, folder)
+def run_cover_download_search(release_id, release_group_id, artist, album, size, folder):
+    """Download cover art, trying the release, its group and search results."""
+    return download_cover_search(
+        release_id,
+        release_group_id,
+        artist,
+        album,
+        size,
+        folder,
+    )

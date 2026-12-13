@@ -4,8 +4,6 @@ import SwiftUI
 
 @MainActor
 final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolbarItemValidation {
-    private static let frameAutosaveName = "DiscographeeMainWindow"
-
     let library = Library()
     private var cancellables: Set<AnyCancellable> = []
     private var toolbar: NSToolbar?
@@ -22,11 +20,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
         super.init(window: window)
 
         window.title = AppInfo.name
-        window.minSize = NSSize(width: 600, height: 421)
+        window.minSize = NSSize(width: 648, height: 421)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        // Frame autosave is handled explicitly. Also keep AppKit state
-        // restoration from resurrecting stale window sizes.
+        // Always start at the default size, like GTK's default-width and
+        // default-height, and keep AppKit state restoration from
+        // resurrecting stale window sizes.
         window.isRestorable = false
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none
@@ -42,22 +41,21 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
                 SidebarView(library: library),
             ))
         sidebarItem.minimumThickness = 200
-        sidebarItem.maximumThickness = 320
+        sidebarItem.maximumThickness = 400
         sidebarItem.canCollapse = true
         self.sidebarItem = sidebarItem
 
         let detailItem = NSSplitViewItem(viewController: hostingController(makeContentView()))
-        detailItem.minimumThickness = 400
+        // 448 pt keeps the Number/Total/Disc row on one line. Below 447
+        // the "Number" label wraps into two lines
+        detailItem.minimumThickness = 448
 
         let splitController = NSSplitViewController()
         splitController.addSplitViewItem(sidebarItem)
         splitController.addSplitViewItem(detailItem)
         window.contentViewController = splitController
         window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
-        if !window.setFrameUsingName(Self.frameAutosaveName) {
-            window.center()
-        }
-        window.setFrameAutosaveName(Self.frameAutosaveName)
+        window.center()
         observeLibrary()
     }
 
@@ -129,10 +127,28 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
         sidebarItem?.isCollapsed = !hasFolder
         window.toolbar = hasFolder ? toolbar : nil
         window.titleVisibility = hasFolder ? .visible : .hidden
-        // AppKit raises the window minimum by the toolbar chrome delta
-        // (20 pt) when the unified toolbar is attached, so compensate to
-        // keep the window collapsible to 421 pt
-        window.minSize = NSSize(width: 600, height: hasFolder ? 401 : 421)
+        updateMinimumSize()
+    }
+
+    private func updateMinimumSize() {
+        guard let window else { return }
+        // 430 pt fits exactly three list rows under the artwork of a
+        // sidebar at its 200 pt minimum, plus the 10 pt inset below the
+        // last row to match the pill's left inset, without resizing the
+        // window when the sidebar width changes. AppKit raises the
+        // interactive minimum by the 20 pt toolbar chrome on top of
+        // minSize.
+        let hasFolder = !library.files.isEmpty
+        window.minSize = NSSize(width: 648, height: hasFolder ? 410 : 421)
+        let minHeight: CGFloat = hasFolder ? 430 : 421
+        // minSize only constrains interactive resizing, so grow a window
+        // restored shorter than the current minimum
+        if window.frame.height < minHeight {
+            var frame = window.frame
+            frame.origin.y -= minHeight - frame.height
+            frame.size.height = minHeight
+            window.setFrame(frame, display: true)
+        }
     }
 
     // MARK: - Toolbar

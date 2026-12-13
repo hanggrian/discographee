@@ -5,40 +5,40 @@ struct SidebarView: View {
     @ObservedObject var library: Library
 
     var body: some View {
-        VStack(spacing: 0) {
-            ArtworkView(
-                url: library.artworkURL,
-                isDownloading: library.isDownloadingArtwork,
-                download: library.downloadArtwork,
-            ).frame(maxWidth: .infinity)
-            .padding(.top, 18)
-            .padding(.bottom, 18)
-            // Ignore the sidebar's leading safe area so the artwork
-            // centers on the full pane like the GTK front end
-            .ignoresSafeArea(.container, edges: .leading)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                ArtworkView(
+                    url: library.artworkURL,
+                    isDownloading: library.isDownloadingArtwork,
+                    sidebarWidth: proxy.size.width,
+                    download: library.downloadArtwork,
+                ).padding(.top, 18)
+                .padding(.bottom, 18)
 
-            SearchField(text: $library.searchText)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                SearchField(text: $library.searchText)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
 
-            if library.filteredFiles.isEmpty, !library.searchText.isEmpty {
-                noResults
-            } else {
-                List(selection: $library.selectedFile) {
-                    ForEach(library.filteredFiles) { file in
-                        TrackRow(file: file) {
-                            library.remove(file)
-                        }.tag(file)
-                    }
-                }.listStyle(.sidebar)
-                .onAppear(perform: ensureSelection)
-                .onChange(of: library.filteredFiles) { _, _ in ensureSelection() }
-                .onChange(of: library.selectedFile) { _, selected in
-                    if selected == nil {
-                        ensureSelection()
+                if library.filteredFiles.isEmpty, !library.searchText.isEmpty {
+                    noResults
+                } else {
+                    List(selection: $library.selectedFile) {
+                        ForEach(library.filteredFiles) { file in
+                            TrackRow(file: file) {
+                                library.remove(file)
+                            }.tag(file)
+                        }
+                    }.listStyle(.sidebar)
+                    .onAppear(perform: ensureSelection)
+                    .onChange(of: library.filteredFiles) { _, _ in ensureSelection() }
+                    .onChange(of: library.selectedFile) { _, selected in
+                        if selected == nil {
+                            ensureSelection()
+                        }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }.background {
             // SwiftUI materials only blend within the window. The sidebar's
             // behind-window vibrancy has no SwiftUI equivalent.
@@ -79,7 +79,8 @@ struct SidebarView: View {
     }
 }
 
-private struct TrackRow: View {
+/// A single track row, exposed for the headless widget tests
+struct TrackRow: View {
     @ObservedObject var file: TrackFile
     let remove: () -> Void
 
@@ -109,51 +110,6 @@ private struct TrackRow: View {
         }
         // SwiftUI hover does not fire inside this AppKit-hosted list
         .background(HoverArea { isHovering = $0 })
-    }
-}
-
-private struct HoverArea: NSViewRepresentable {
-    let onChange: (Bool) -> Void
-
-    func makeNSView(context: Context) -> HoverView {
-        let view = HoverView()
-        view.onChange = onChange
-        return view
-    }
-
-    func updateNSView(_ nsView: HoverView, context: Context) {
-        nsView.onChange = onChange
-    }
-
-    final class HoverView: NSView {
-        var onChange: ((Bool) -> Void)?
-        private var trackingArea: NSTrackingArea?
-
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            if let trackingArea {
-                removeTrackingArea(trackingArea)
-            }
-            let area = NSTrackingArea(
-                rect: .zero,
-                options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-                owner: self,
-            )
-            addTrackingArea(area)
-            trackingArea = area
-        }
-
-        override func mouseEntered(with event: NSEvent) {
-            onChange?(true)
-        }
-
-        override func mouseExited(with event: NSEvent) {
-            onChange?(false)
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            nil
-        }
     }
 }
 

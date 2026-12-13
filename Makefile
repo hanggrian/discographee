@@ -11,13 +11,24 @@ GREEN := \033[32m
 YELLOW := \033[33m
 RESET := \033[0m
 
-define build_gtk
-@printf "$(YELLOW)Building...$(RESET)\n"
-rm -rf gtk/output shared/output $(PREFIX)
-meson setup --prefix=$(PREFIX) shared shared/output
+define build_lib_gtk
+@printf "$(YELLOW)Building lib...$(RESET)\n"
+if [ -d shared/output ]; then \
+	meson setup --reconfigure --prefix=$(PREFIX) shared shared/output; \
+else \
+	meson setup --prefix=$(PREFIX) shared shared/output; \
+fi
 meson compile -C shared/output
 meson install -C shared/output
-meson setup --prefix=$(PREFIX) -Ddevel=true gtk gtk/output
+endef
+
+define build_app_gtk
+@printf "$(YELLOW)Building app...$(RESET)\n"
+if [ -d gtk/output ]; then \
+	meson setup --reconfigure --prefix=$(PREFIX) -Ddevel=true gtk gtk/output; \
+else \
+	meson setup --prefix=$(PREFIX) -Ddevel=true gtk gtk/output; \
+fi
 meson compile -C gtk/output
 meson install -C gtk/output
 for icon in \
@@ -41,8 +52,8 @@ if command -v update-desktop-database >/dev/null 2>&1; then \
 fi
 endef
 
-define build_macos
-@printf "$(YELLOW)Building...$(RESET)\n"
+define build_lib_macos
+@printf "$(YELLOW)Building lib...$(RESET)\n"
 MACOS_DEPS="$(MACOS_DEPS)" MACOS_DEPLOYMENT_TARGET="$(MACOS_DEPLOYMENT_TARGET)" \
 	macos/build-deps.sh
 if [ -d shared/output-macos ]; then \
@@ -64,6 +75,10 @@ else \
 fi
 PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
 	meson compile -C shared/output-macos
+endef
+
+define build_app_macos
+@printf "$(YELLOW)Building app...$(RESET)\n"
 xcodebuild \
 	-project macos/Discographee.xcodeproj \
 	-scheme Discographee \
@@ -72,22 +87,58 @@ xcodebuild \
 	build
 endef
 
+define test_gtk
+@printf "$(YELLOW)Testing GTK app...$(RESET)\n"
+$(build_lib_gtk)
+$(build_app_gtk)
+cd gtk && env \
+	DISCOGRAPHEE_CORE_LIB="$(CURDIR)/shared/output/src/libdiscographee-core.so" \
+	DISCOGRAPHEE_GRESOURCE="$(CURDIR)/gtk/output/src/discographee.gresource" \
+	GSETTINGS_SCHEMA_DIR="$(CURDIR)/gtk/output/src" \
+	$(GTK_PYTHON) -m pytest tests
+endef
+
+define test_macos
+@printf "$(YELLOW)Testing macOS app...$(RESET)\n"
+$(build_lib_macos)
+xcodebuild \
+	-project macos/Discographee.xcodeproj \
+	-scheme DiscographeeTests \
+	-configuration Debug \
+	-derivedDataPath macos/output \
+	-destination 'platform=macOS' \
+	test
+endef
+
 define require_supported_os
 @printf "$(RED)Unsupported OS: %s$(RESET)\n" "$(OS)" >&2; exit 1
 endef
 
 ifeq ($(OS),Linux)
-build_recipe = $(call build_gtk)
+build_lib_recipe = $(call build_lib_gtk)
+build_app_recipe = $(call build_app_gtk)
+test_recipe = $(call test_gtk)
 else ifeq ($(OS),Darwin)
-build_recipe = $(call build_macos)
+build_lib_recipe = $(call build_lib_macos)
+build_app_recipe = $(call build_app_macos)
+test_recipe = $(call test_macos)
 else
-build_recipe = $(call require_supported_os)
+build_lib_recipe = $(call require_supported_os)
+build_app_recipe = $(call require_supported_os)
+test_recipe = $(call require_supported_os)
 endif
 
-.PHONY: build run test-core test-gtk
+.PHONY: clean build-core build run test-core test
 
-build:
-	$(build_recipe)
+clean:
+	@printf "$(YELLOW)Cleaning...$(RESET)\n"
+	rm -rf gtk/output shared/output shared/output-macos macos/output $(PREFIX)
+
+build-core:
+	$(build_lib_recipe)
+
+build: build-core
+	$(build_app_recipe)
 
 run: build
 	@printf "$(GREEN)Done!$(RESET)\n"
@@ -102,19 +153,10 @@ run: build
 	esac
 
 test-core:
-	@printf "$(YELLOW)Testing core library...$(RESET)\n"
+	@printf "$(YELLOW)Testing lib...$(RESET)\n"
 	meson setup --prefix=$(PREFIX) shared shared/output
 	meson test -C shared/output --print-errorlogs
 
-# TODO: merge with test-macos when it is available
-test-gtk:
-	@printf "$(YELLOW)Testing GTK app...$(RESET)\n"
-	meson setup --prefix=$(PREFIX) shared shared/output
-	meson compile -C shared/output
-	meson setup --prefix=$(PREFIX) -Ddevel=true gtk gtk/output
-	meson compile -C gtk/output
-	cd gtk && env \
-		DISCOGRAPHEE_CORE_LIB="$(CURDIR)/shared/output/src/libdiscographee-core.so" \
-		DISCOGRAPHEE_GRESOURCE="$(CURDIR)/gtk/output/src/discographee.gresource" \
-		GSETTINGS_SCHEMA_DIR="$(CURDIR)/gtk/output/src" \
-		$(GTK_PYTHON) -m pytest tests
+test: test-core
+	@printf "$(YELLOW)Testing app...$(RESET)\n"
+	$(test_recipe)

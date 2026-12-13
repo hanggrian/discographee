@@ -53,6 +53,20 @@ service in `~/.local/share` so that the app icon shows up in the app grid, in
 the dock, and in the About dialog. The app itself is launched with
 `XDG_DATA_DIRS` pointing at the install prefix.
 
+## Test
+
+From the repository root:
+
+```sh
+make test
+```
+
+The merged `test` recipe detects the operating system and, on Linux, builds
+the core and the GTK app before running the widget tests in `tests/` with
+pytest. The tests construct widgets directly (the window, the file list and
+rows, the number entry) without showing them; on a display-less machine wrap
+the command with `xvfb-run`.
+
 ## Build and install
 
 ```sh

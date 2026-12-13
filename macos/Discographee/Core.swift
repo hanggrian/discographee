@@ -2,11 +2,6 @@ import Foundation
 
 /// Thin bridge to the shared C core library
 enum Core {
-    static var lastError: String {
-        guard let message = dc_last_error() else { return "Unknown error" }
-        return String(cString: message)
-    }
-
     static func readTags(_ path: String) -> [String: String] {
         guard let object = takeJSON(dc_read_tags_json(path)) else { return [:] }
         return object.compactMapValues { $0 as? String }
@@ -39,12 +34,23 @@ enum Core {
     }
 
     static func downloadCover(
-        entity: String,
-        mbid: String,
+        releaseID: String,
+        releaseGroupID: String,
+        artist: String,
+        album: String,
         size: String,
         folder: String,
     ) -> String? {
-        takeJSON(dc_mb_download_cover_json(entity, mbid, size, folder))?["path"] as? String
+        takeJSON(
+            dc_mb_download_cover_search_json(
+                releaseID,
+                releaseGroupID,
+                artist,
+                album,
+                size,
+                folder,
+            ),
+        )?["path"] as? String
     }
 
     private static func encode(_ object: [String: Any]) -> String? {

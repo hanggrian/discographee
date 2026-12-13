@@ -122,18 +122,20 @@ char *dc_mb_search_release_json(const char *artist, const char *album);
  *
  * Returns a JSON object with:
  *   id, title, date, country, status, release_group
+ *   release_group_id  MusicBrainz ID of the release group
  *   artists        array of credited artist names
+ *   artist_ids     array of credited artist IDs, aligned with artists
  *   genres         array of genre names
  *   track_total    number of tracks across all media
- *   tracks         array of {disc, number, title, length, recording_id,
- *                  artists}
+ *   tracks         array of {disc, number, title, length, id, recording_id,
+ *                  artists, artist_ids}; id is the release track ID
  */
 char *dc_mb_lookup_release_json(const char *mbid);
 
 /*
  * Looks up a MusicBrainz recording.
  *
- * Returns {"id", "title", "length", "artists"}.
+ * Returns {"id", "title", "length", "artists", "artist_ids"}.
  */
 char *dc_mb_lookup_recording_json(const char *mbid);
 
@@ -149,6 +151,27 @@ char *dc_mb_lookup_recording_json(const char *mbid);
 char *dc_mb_download_cover_json(
     const char *entity,
     const char *mbid,
+    const char *size,
+    const char *folder
+);
+
+/*
+ * Downloads the front cover art for a release, falling back to its release
+ * group and then to a MusicBrainz release search.
+ *
+ * release_id and release_group_id may be NULL or empty when unknown. artist
+ * and album may be NULL or empty to skip the search fallback. Candidates are
+ * tried in order until one has cover art: the release, its release group,
+ * then up to five search results. The image is saved like
+ * dc_mb_download_cover_json().
+ *
+ * Returns {"path": "<saved file>"} or NULL with dc_last_error() set.
+ */
+char *dc_mb_download_cover_search_json(
+    const char *release_id,
+    const char *release_group_id,
+    const char *artist,
+    const char *album,
     const char *size,
     const char *folder
 );

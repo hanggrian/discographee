@@ -15,9 +15,10 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from . import APP_GRESOURCE_PATH  # noqa: E402
 from .artwork import find_artwork  # noqa: E402
 from .fileinfo import FileInfo, format_duration  # noqa: E402
-from .filelist import DiscographeeFileList  # noqa: F401
 from .filelist import FILENAME_FIELD, LYRICS_FIELD
-from .musicbrainz import run_cover_download, run_lookup, run_release_search  # noqa: E402
+from .filelist import DiscographeeFileList  # noqa: F401
+from .musicbrainz import run_cover_download_search, run_lookup, run_release_search  # noqa: E402
+from .numberentry import NumberEntryRow  # noqa: E402
 from .settings import COVER_ART_SIZES, cover_art_size_index, get_settings  # noqa: E402
 
 AUDIO_MIMES = (
@@ -117,8 +118,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             (self.track_number_list, self.total_tracks_list, self.disc_number_list),
             NUMBER_TAGS,
         ):
-            row = self._add_metadata_row(listbox, label)
-            row.set_input_purpose(Gtk.InputPurpose.NUMBER)
+            row = NumberEntryRow()
+            row.set_title(label)
+            listbox.append(row)
             self._tag_rows[field] = row
 
         for field, row in self._tag_rows.items():
@@ -379,19 +381,27 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         file.load_tags()
         size = get_settings().get_string('cover-art-size')
         release_id = file.tag_value('musicbrainz_albumid').strip()
-        if release_id:
-            self.start_cover_download('release', release_id, size)
-            return
         group_id = file.tag_value('musicbrainz_releasegroupid').strip()
-        if group_id:
-            self.start_cover_download('release-group', group_id, size)
+        artist, album = self.cover_search_terms(file)
+        if not release_id and not group_id and not (artist and album):
+            self.show_musicbrainz_warning()
             return
 
-        artist, album = self.cover_search_terms(file)
-        if artist and album:
-            self.start_cover_search(artist, album, size)
-        else:
-            self.show_musicbrainz_warning()
+        self.set_artwork_downloading(True)
+        token = self._cover_token
+        Thread(
+            target=self.download_cover,
+            args=(
+                dirname(file.path),
+                release_id,
+                group_id,
+                artist,
+                album,
+                size,
+                token,
+            ),
+            daemon=True,
+        ).start()
 
     def cover_search_terms(self, file):
         album = file.tag_value('album').strip()
@@ -400,41 +410,18 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             return artist, album
         return self.musicbrainz_search_terms()
 
-    def start_cover_download(self, entity, mbid, size):
-        file = self.current_file()
-        if file is None:
-            return
-        self.start_cover_task(dirname(file.path), entity, mbid, size)
-
-    def start_cover_search(self, artist, album, size):
-        file = self.current_file()
-        if file is None:
-            return
-        self.start_cover_task(dirname(file.path), 'release', None, size, artist, album)
-
-    def start_cover_task(self, folder, entity, mbid, size, artist=None, album=None):
-        self.set_artwork_downloading(True)
-        token = self._cover_token
-        Thread(
-            target=self.download_cover,
-            args=(folder, entity, mbid, size, artist, album, token),
-            daemon=True,
-        ).start()
-
-    def download_cover(self, folder, entity, mbid, size, artist, album, token):
-        if mbid is None:
-            try:
-                results = run_release_search(artist, album)
-            except Exception:
-                results = []
-            if results:
-                mbid = results[0]['id']
-        artwork = None
-        if mbid is not None:
-            try:
-                artwork = run_cover_download(entity, mbid, size, folder)
-            except Exception:
-                artwork = None
+    def download_cover(self, folder, release_id, group_id, artist, album, size, token):
+        try:
+            artwork = run_cover_download_search(
+                release_id,
+                group_id,
+                artist,
+                album,
+                size,
+                folder,
+            )
+        except Exception:
+            artwork = None
         GLib.idle_add(self.on_cover_downloaded, artwork, token)
 
     def on_cover_downloaded(self, artwork, token):

@@ -25,6 +25,19 @@ static inline void test_write_file(const char *path, const char *contents) {
     g_assert_no_error(error);
 }
 
+/// Whether the filesystem distinguishes letter case, so tests can skip
+/// assertions that only hold on case-sensitive filesystems
+static inline gboolean test_filesystem_is_case_sensitive(const char *dir) {
+    char *lower = test_temp_file(dir, "case-probe.txt");
+    char *upper = test_temp_file(dir, "CASE-PROBE.TXT");
+    test_write_file(lower, "");
+    gboolean sensitive = !g_file_test(upper, G_FILE_TEST_EXISTS);
+    g_unlink(lower);
+    g_free(lower);
+    g_free(upper);
+    return sensitive;
+}
+
 static inline void test_write_bytes(
     const char *path,
     const guint8 *contents,
