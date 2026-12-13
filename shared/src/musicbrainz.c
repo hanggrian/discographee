@@ -18,7 +18,7 @@
 #define API_URL "https://musicbrainz.org/ws/2"
 #define REQUEST_TIMEOUT_SECONDS 15L
 #define MAX_ATTEMPTS 3
-#define MIN_REQUEST_INTERVAL_NS 1000000000LL
+#define MIN_REQUEST_INTERVAL_MS 1000
 #define MAX_TRACKS 1000
 #define MAX_COVER_BYTES (16 * 1024 * 1024)
 #define COVER_ART_URL "https://coverartarchive.org"
@@ -32,6 +32,32 @@ struct memory_buffer {
 static pthread_mutex_t rate_lock = PTHREAD_MUTEX_INITIALIZER;
 static long long last_request_ns = 0;
 
+/* Environment overrides let the test suite point requests at a local server. */
+static const char *configured_url(const char *key, const char *fallback) {
+    const char *value = getenv(key);
+    return value != NULL && *value != '\0' ? value : fallback;
+}
+
+static const char *api_url(void) {
+    return configured_url("DISCOGRAPHEE_API_URL", API_URL);
+}
+
+static const char *cover_art_url(void) {
+    return configured_url("DISCOGRAPHEE_COVER_ART_URL", COVER_ART_URL);
+}
+
+static long long request_interval_ns(void) {
+    const char *value = getenv("DISCOGRAPHEE_MB_RATE_LIMIT_MS");
+    if (value != NULL && *value != '\0') {
+        char *end = NULL;
+        long milliseconds = strtol(value, &end, 10);
+        if (end != value && *end == '\0' && milliseconds >= 0) {
+            return (long long) milliseconds * 1000000LL;
+        }
+    }
+    return (long long) MIN_REQUEST_INTERVAL_MS * 1000000LL;
+}
+
 static long long monotonic_ns(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
@@ -40,7 +66,7 @@ static long long monotonic_ns(void) {
 
 static void respect_rate_limit(void) {
     pthread_mutex_lock(&rate_lock);
-    long long wait = last_request_ns + MIN_REQUEST_INTERVAL_NS - monotonic_ns();
+    long long wait = last_request_ns + request_interval_ns() - monotonic_ns();
     if (wait > 0) {
         struct timespec delay = {
             (time_t) (wait / 1000000000LL),
@@ -191,7 +217,8 @@ static char *build_url(const char *path, const char *query, const char *includes
     }
 
     char *encoded_query = query != NULL ? escape(curl, query) : NULL;
-    size_t length = strlen(API_URL) + strlen(path) + 128;
+    const char *base_url = api_url();
+    size_t length = strlen(base_url) + strlen(path) + 128;
     if (encoded_query != NULL) {
         length += strlen(encoded_query);
     }
@@ -202,12 +229,12 @@ static char *build_url(const char *path, const char *query, const char *includes
     char *url = malloc(length);
     if (url != NULL) {
         if (includes != NULL) {
-            snprintf(url, length, "%s/%s?inc=%s&fmt=json", API_URL, path, includes);
+            snprintf(url, length, "%s/%s?inc=%s&fmt=json", base_url, path, includes);
         } else {
             snprintf(
                 url,
                 length,
-                "%s/%s?query=%s&fmt=json&limit=10", API_URL, path,
+                "%s/%s?query=%s&fmt=json&limit=10", base_url, path,
                 encoded_query != NULL ? encoded_query : ""
             );
         }
@@ -554,7 +581,8 @@ char *dc_mb_download_cover_json(const char *entity, const char *mbid,
         return NULL;
     }
 
-    size_t url_length = strlen(COVER_ART_URL) + strlen(entity) + strlen(mbid) +
+    const char *base_url = cover_art_url();
+    size_t url_length = strlen(base_url) + strlen(entity) + strlen(mbid) +
                         strlen(cover_size) + 16;
     char *url = malloc(url_length);
     if (url == NULL) {
@@ -565,7 +593,7 @@ char *dc_mb_download_cover_json(const char *entity, const char *mbid,
         url,
         url_length,
         "%s/%s/%s/front-%s",
-        COVER_ART_URL,
+        base_url,
         entity,
         mbid,
         cover_size

@@ -29,7 +29,8 @@ make run ARGS="$HOME/Music/Album"
   toolbar, and menus.
 - Window content is SwiftUI, and SwiftUI components are preferred whenever a
   replacement exists (`fileImporter` over `NSOpenPanel`, `dropDestination`
-  over `onDrop` with `NSItemProvider`, `AsyncImage` over `NSImage(contentsOf:)`).
+  over `onDrop` with `NSItemProvider`, `AsyncImage` over
+  `NSImage(contentsOf:)`).
 - AppKit remains only where SwiftUI has no equivalent: the sidebar's
   behind-window vibrancy (`NSVisualEffectView`, since SwiftUI materials only
   blend within the window), the `NSSearchField` that matches the Settings
@@ -48,6 +49,6 @@ access for MusicBrainz and Cover Art Archive requests.
 
 ## Shared core
 
-The macOS app will call the C core library in `../shared/src` for tag
+The macOS app will call the C core library in `../shared/` for tag
 reading and writing, stream information, sidecar lyrics, and MusicBrainz
 requests. The library is not linked yet.

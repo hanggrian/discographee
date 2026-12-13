@@ -20,3 +20,4 @@ application is built with GTK and Python.
 > Work in progress.
 
 The macOS application is built with AppKit and SwiftUI.
+

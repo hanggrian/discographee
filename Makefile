@@ -1,4 +1,5 @@
 PREFIX ?= /tmp/discographee
+GTK_PYTHON ?= .venv/bin/python
 GTK_BIN := $(PREFIX)/bin/discographee-devel
 MACOS_APP := $(CURDIR)/macos/output/Build/Products/Debug/Discographee.app
 OS := $(shell uname -s)
@@ -10,10 +11,10 @@ RESET := \033[0m
 
 define build_gtk
 @printf "$(YELLOW)Building...$(RESET)\n"
-rm -rf gtk/output shared/src/output $(PREFIX)
-meson setup --prefix=$(PREFIX) shared/src shared/src/output
-meson compile -C shared/src/output
-meson install -C shared/src/output
+rm -rf gtk/output shared/output $(PREFIX)
+meson setup --prefix=$(PREFIX) shared shared/output
+meson compile -C shared/output
+meson install -C shared/output
 meson setup --prefix=$(PREFIX) -Ddevel=true gtk gtk/output
 meson compile -C gtk/output
 meson install -C gtk/output
@@ -60,7 +61,7 @@ else
 build_recipe = $(call require_supported_os)
 endif
 
-.PHONY: build run
+.PHONY: build run test-core test-gtk
 
 build:
 	$(build_recipe)
@@ -76,3 +77,21 @@ run: build
 			open -a "$(MACOS_APP)" $(ARGS) ;; \
 		*) exit 1 ;; \
 	esac
+
+test-core:
+	@printf "$(YELLOW)Testing core library...$(RESET)\n"
+	meson setup --prefix=$(PREFIX) shared shared/output
+	meson test -C shared/output --print-errorlogs
+
+# TODO: merge with test-macos when it is available
+test-gtk:
+	@printf "$(YELLOW)Testing GTK app...$(RESET)\n"
+	meson setup --prefix=$(PREFIX) shared shared/output
+	meson compile -C shared/output
+	meson setup --prefix=$(PREFIX) -Ddevel=true gtk gtk/output
+	meson compile -C gtk/output
+	cd gtk && env \
+		DISCOGRAPHEE_CORE_LIB="$(CURDIR)/shared/output/src/libdiscographee-core.so" \
+		DISCOGRAPHEE_GRESOURCE="$(CURDIR)/gtk/output/src/discographee.gresource" \
+		GSETTINGS_SCHEMA_DIR="$(CURDIR)/gtk/output/src" \
+		$(GTK_PYTHON) -m pytest tests

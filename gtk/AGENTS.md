@@ -13,10 +13,10 @@ GTK 4 / libadwaita front-end for Discographee, built with Python and Blueprint.
 
 OS-independent functionality (tag reading/writing, file saving and renaming,
 stream information, sidecar lyrics, MusicBrainz and cover art) lives in the C
-core library under `../shared/src`. Build and install it before running the app:
+core project under `../shared`. Build and install it before running the app:
 
 ```sh
-meson setup --prefix=/usr build ../shared/src
+meson setup --prefix=/usr build ../shared
 meson compile -C build
 sudo meson install -C build
 ```

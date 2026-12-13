@@ -16,11 +16,19 @@ wheels/
 build/
 site/
 
+# WebStorm
+node_modules/
+docs/
+coverage/
+dist/
+test-report.junit.xml
+tsconfig.tsbuildinfo
+
 # CLion
 /gtk/output/
 /gtk/build/
-/shared/src/output/
-/shared/src/build/
+/shared/output/
+/shared/build/
 
 # Xcode
 /macos/output/

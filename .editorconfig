@@ -11,8 +11,10 @@ insert_final_newline = true
 [*.{md,sh}]
 max_line_length = 80
 
-[Makefile]
+[*.{Makefile,html,xml}]
 indent_size = 4
+
+[Makefile]
 indent_style = tab
 
 [*.{c,h,cpp,py,in,swift}]
