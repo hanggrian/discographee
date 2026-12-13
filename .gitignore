@@ -21,3 +21,9 @@ site/
 /gtk/build/
 /shared/src/output/
 /shared/src/build/
+
+# Xcode
+/macos/output/
+xcuserdata/
+DerivedData/
+*.xcuserstate

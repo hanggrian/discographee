@@ -2,10 +2,11 @@
 
 ![GTK preview](gtk/data/icons/hicolor/scalable/apps/com.hanggrian.Discographee.svg)
 
-Work in progress.
+Desktop application to retrieve audio files metadata of an album folder.
 
 - Sync music library and download cover art with MusicBrainz API.
 - Edit audio file metadata and lyrics.
+- Native Linux and macOS applications.
 
 ## Linux app
 
@@ -13,3 +14,9 @@ Work in progress.
 
 Heavily inspired by [Ear Tag](https://apps.gnome.org/EarTag/), the Linux
 application is built with GTK and Python.
+
+## macOS app
+
+> Work in progress.
+
+The macOS application is built with AppKit and SwiftUI.

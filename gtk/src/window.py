@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 
 from gettext import gettext, ngettext
-from os import listdir, sep
-from os.path import dirname, expanduser, isdir, isfile, join
+from os import listdir
+from os.path import basename, dirname, isdir, isfile, join
 from threading import Thread
 
 from gi import require_version
@@ -241,6 +241,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             self._album_art_folder = None
             self.album_art_stack.set_visible_child(self.album_art_placeholder)
             self.album_art_picture.set_paintable(None)
+            self.window_title.set_title(gettext('Discographee'))
             self.window_title.set_subtitle('')
             self.window_title.set_tooltip_text(None)
             self._updating_metadata = True
@@ -266,7 +267,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             self._updating_metadata = False
 
         self.update_album_art(file)
-        self.update_folder_subtitle(file)
+        self.update_window_title(file)
 
         info = FileInfo(file.path)
         duration = format_duration(info.length)
@@ -323,11 +324,19 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             for index in range(self.file_list.files.get_n_items())
         )
 
-    def update_folder_subtitle(self, file):
+    def update_window_title(self, file):
+        count = self.file_list.files.get_n_items()
+        if file is None or count == 0:
+            self.window_title.set_title(gettext('Discographee'))
+            self.window_title.set_subtitle('')
+            self.window_title.set_tooltip_text(None)
+            return
+
         folder = dirname(file.path)
-        home = expanduser('~')
-        display = '~' + folder[len(home):] if folder.startswith(home + sep) else folder
-        self.window_title.set_subtitle(display)
+        self.window_title.set_title(basename(folder) or folder)
+        self.window_title.set_subtitle(
+            ngettext('%d audio file', '%d audio files', count) % count,
+        )
         self.window_title.set_tooltip_text(folder)
 
     def update_album_art(self, file):
