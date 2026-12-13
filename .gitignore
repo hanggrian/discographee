@@ -28,6 +28,7 @@ tsconfig.tsbuildinfo
 /gtk/output/
 /gtk/build/
 /shared/output/
+/shared/output-macos/
 /shared/build/
 
 # Xcode

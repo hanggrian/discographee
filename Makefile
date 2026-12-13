@@ -2,6 +2,8 @@ PREFIX ?= /tmp/discographee
 GTK_PYTHON ?= .venv/bin/python
 GTK_BIN := $(PREFIX)/bin/discographee-devel
 MACOS_APP := $(CURDIR)/macos/output/Build/Products/Debug/Discographee.app
+MACOS_DEPS := $(CURDIR)/macos/output/deps
+MACOS_DEPLOYMENT_TARGET ?= 14.0
 OS := $(shell uname -s)
 
 RED := \033[31m
@@ -41,6 +43,27 @@ endef
 
 define build_macos
 @printf "$(YELLOW)Building...$(RESET)\n"
+MACOS_DEPS="$(MACOS_DEPS)" MACOS_DEPLOYMENT_TARGET="$(MACOS_DEPLOYMENT_TARGET)" \
+	macos/build-deps.sh
+if [ -d shared/output-macos ]; then \
+	PATH="/opt/homebrew/bin:$$PATH" \
+	PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
+	meson setup --reconfigure \
+		-Ddefault_library=static -Dtests=disabled \
+		-Dc_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
+		-Dcpp_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
+		shared shared/output-macos; \
+else \
+	PATH="/opt/homebrew/bin:$$PATH" \
+	PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
+	meson setup \
+		-Ddefault_library=static -Dtests=disabled \
+		-Dc_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
+		-Dcpp_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
+		shared shared/output-macos; \
+fi
+PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
+	meson compile -C shared/output-macos
 xcodebuild \
 	-project macos/Discographee.xcodeproj \
 	-scheme Discographee \

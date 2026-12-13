@@ -25,7 +25,8 @@ struct ContentView: View {
         }.animation(.easeInOut(duration: 0.2), value: library.toast)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            return library.open(url)
+            library.requestOpen(url)
+            return true
         } isTargeted: {
             isDropTargeted = $0
         }.fileImporter(
@@ -33,8 +34,31 @@ struct ContentView: View {
             allowedContentTypes: [.folder],
         ) { result in
             if case .success(let url) = result {
-                library.open(url)
+                library.requestOpen(url)
             }
+        }.alert(
+            library.dialog?.title ?? "",
+            isPresented: Binding(
+                get: { library.dialog != nil },
+                set: { if !$0 { library.dialog = nil } },
+            ),
+            presenting: library.dialog,
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { dialog in
+            Text(dialog.message)
+        }.confirmationDialog(
+            "Save Changes?",
+            isPresented: $library.showsSaveChangesDialog,
+            titleVisibility: .visible,
+        ) {
+            Button("Save and Clear") { library.resolveSaveChanges(discard: false) }
+            Button("Discard and Clear", role: .destructive) {
+                library.resolveSaveChanges(discard: true)
+            }
+            Button("Cancel", role: .cancel) { library.cancelSaveChanges() }
+        } message: {
+            Text("If you don't save your changes, they will be permanently lost.")
         }
     }
 
@@ -42,6 +66,8 @@ struct ContentView: View {
     private var content: some View {
         if library.folder == nil {
             EmptyStateView(openFolder: openFolder)
+        } else if let file = library.selectedFile {
+            TrackDetailsView(file: file)
         } else {
             Color.clear
         }

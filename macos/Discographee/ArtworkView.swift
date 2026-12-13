@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ArtworkView: View {
     let url: URL?
+    let isDownloading: Bool
+    let download: () -> Void
 
     var body: some View {
         if let url {
@@ -25,11 +27,21 @@ struct ArtworkView: View {
     }
 
     private var placeholder: some View {
-        Image(systemName: "square.and.arrow.down")
-            .font(.system(size: 72, weight: .light))
-            .foregroundStyle(.secondary)
-            .frame(width: 196, height: 196)
-            .help("Download cover art")
-            .accessibilityLabel("Download cover art")
+        Button(action: download) {
+            ZStack {
+                if isDownloading {
+                    ProgressView()
+                        .controlSize(.large)
+                } else {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 72, weight: .light))
+                        .foregroundStyle(.secondary)
+                }
+            }.frame(width: 196, height: 196)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .disabled(isDownloading)
+        .help("Download cover art")
+        .accessibilityLabel("Download cover art")
     }
 }

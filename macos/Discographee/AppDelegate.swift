@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     static let shared = AppDelegate()
 
     private var mainWindowController: MainWindowController?
@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .map { URL(fileURLWithPath: $0).standardizedFileURL }
                 .filter(\.isDirectory)
         if let folder = folders.first {
-            mainWindowController?.library.open(folder)
+            mainWindowController?.library.requestOpen(folder)
         }
         sender.reply(toOpenOrPrint: folders.isEmpty ? .failure : .success)
     }
@@ -69,8 +69,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowController?.openFolder()
     }
 
+    @objc func syncMetadata(_ sender: Any?) {
+        showMainWindow()
+        mainWindowController?.library.syncMetadata()
+    }
+
+    @objc func saveFiles(_ sender: Any?) {
+        mainWindowController?.library.saveAll()
+    }
+
     @objc func clearFiles(_ sender: Any?) {
         mainWindowController?.clearFiles()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(syncMetadata(_:)):
+            return !(mainWindowController?.library.isSyncing ?? false)
+        case #selector(saveFiles(_:)):
+            return mainWindowController?.library.hasUnsavedChanges ?? false
+        case #selector(clearFiles(_:)):
+            return !(mainWindowController?.library.files.isEmpty ?? true)
+        default:
+            return true
+        }
     }
 
     @objc func openWebsite(_ sender: Any?) {

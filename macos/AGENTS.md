@@ -6,6 +6,7 @@ AppKit front end with SwiftUI views, built with Xcode.
 
 - macOS 14 or later
 - Xcode 16 or later
+- Homebrew packages for the build: `brew install meson ninja cmake`
 
 ## Run
 
@@ -33,8 +34,9 @@ make run ARGS="$HOME/Music/Album"
   `NSImage(contentsOf:)`).
 - AppKit remains only where SwiftUI has no equivalent: the sidebar's
   behind-window vibrancy (`NSVisualEffectView`, since SwiftUI materials only
-  blend within the window), the `NSSearchField` that matches the Settings
-  sidebar, and the standard About panel.
+  blend within the window), the row hover tracking area (SwiftUI hover does
+  not fire inside the hosted list), the `NSSearchField` that matches the
+  Settings sidebar, and the standard About panel.
 
 ## Sandbox
 
@@ -46,9 +48,16 @@ access for MusicBrainz and Cover Art Archive requests.
 - `Discographee/` — Swift sources and asset catalog
 - `Config/` — app sandbox entitlements
 - `AppIcon.svg` — source artwork rendered into the app icon asset
+- `build-deps.sh` — builds static TagLib and jansson for the app target
 
 ## Shared core
 
-The macOS app will call the C core library in `../shared/` for tag
-reading and writing, stream information, sidecar lyrics, and MusicBrainz
-requests. The library is not linked yet.
+The app links the C core library in `../shared/` for tag reading and writing,
+saving and renaming, stream information, sidecar lyrics, and MusicBrainz
+requests, mirroring the GTK front end. `make build` compiles it as a static
+library into `shared/output-macos/` before `xcodebuild` runs, and the Swift app
+reaches it through `Discographee/Discographee-Bridging-Header.h` and the `Core`
+bridge. TagLib and jansson are built from pinned sources by
+`macos/build-deps.sh` into `macos/output/deps/` (static, deployment target
+14.0) instead of linking Homebrew dylibs; libcurl comes from the system. The
+first build needs network access to download the tarballs.

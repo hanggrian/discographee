@@ -219,7 +219,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         if token != self._scan_token:
             return GLib.SOURCE_REMOVE
 
-        # Only replace existing entries if the folder actually contains audio.
+        # Only replace existing entries if the folder actually contains audio
         if paths and replace:
             self.file_list.clear()
             self.search_button.set_active(False)
@@ -547,14 +547,14 @@ class DiscographeeWindow(Adw.ApplicationWindow):
                 files_with_ids += 1
 
         if album_ids or track_ids:
-            # Album-focused: one lookup, preferring the album ID over track IDs.
+            # Album-focused: one lookup, preferring the album ID over track IDs
             if album_ids:
                 self.start_musicbrainz_lookup('release', album_ids[0])
             else:
                 self.start_musicbrainz_lookup('recording', track_ids[0])
             return
 
-        # No IDs in the file metadata: discover one from the existing tags.
+        # No IDs in the file metadata: discover one from the existing tags
         artist, album = self.musicbrainz_search_terms()
         if artist and album:
             self.start_musicbrainz_search(artist, album)
@@ -605,7 +605,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
             self.show_musicbrainz_warning()
             return GLib.SOURCE_REMOVE
 
-        # Reuse the normal lookup path with the discovered ID.
+        # Reuse the normal lookup path with the discovered ID
         self.start_musicbrainz_lookup('release', results[0]['id'])
         return GLib.SOURCE_REMOVE
 

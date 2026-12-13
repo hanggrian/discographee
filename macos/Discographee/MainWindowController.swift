@@ -67,12 +67,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
     }
 
     func openFolder() {
-        // Presented by ContentView's SwiftUI fileImporter.
+        // Presented by ContentView's SwiftUI fileImporter
         library.isImportingFolder = true
     }
 
     func clearFiles() {
-        library.clear()
+        library.requestClear()
     }
 
     /// Hosts SwiftUI content without letting its fitting size participate in
@@ -99,22 +99,26 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
 
     private func observeLibrary() {
         library
-            .$folder
+            .$selectedFile
             .combineLatest(library.$files)
             .receive(on: RunLoop.main)
-            .sink { [weak self] folder, files in
+            .sink { [weak self] file, files in
                 guard let self, let window = self.window else { return }
+                let folder = file?.folder ?? library.folder
                 window.title = folder?.lastPathComponent ?? AppInfo.name
                 window.subtitle =
-                    folder.map { _ in
-                        files.count == 1 ? "1 audio file" : "\(files.count) audio files"
-                    } ?? ""
-                let group =
-                    self.toolbar?.items.first {
-                        $0.itemIdentifier == .fileActions
-                    } as? NSToolbarItemGroup
-                group?.subitems.first?.isEnabled = !files.isEmpty
-                updateChrome(hasFolder: folder != nil)
+                    files.isEmpty
+                        ? ""
+                        : files.count == 1 ? "1 audio file" : "\(files.count) audio files"
+                updateChrome(hasFolder: !files.isEmpty)
+            }.store(in: &cancellables)
+
+        library
+            .$hasUnsavedChanges
+            .combineLatest(library.$isSyncing)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _ in
+                self?.toolbar?.validateVisibleItems()
             }.store(in: &cancellables)
     }
 
@@ -156,7 +160,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
         switch itemIdentifier {
         case .toggleSidebar,
              .sidebarTrackingSeparator:
-            // System-provided items.
+            // System-provided items
             return nil
         case .openFolder:
             return makeItem(
@@ -168,15 +172,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
         case .fileActions:
             return makeFileActionsGroup()
         case .saveFiles:
-            let item =
-                makeItem(
-                    identifier: .saveFiles,
-                    label: "Save",
-                    systemImage: "square.and.arrow.down",
-                    action: nil,
-                )
-            item.isEnabled = false
-            return item
+            return makeItem(
+                identifier: .saveFiles,
+                label: "Save",
+                systemImage: "square.and.arrow.down",
+                action: #selector(saveFilesAction(_:)),
+            )
         default:
             return nil
         }
@@ -186,8 +187,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
         switch item.itemIdentifier {
         case .clearFiles:
             return !library.files.isEmpty
-        case .syncMetadata, .saveFiles:
-            return false
+        case .syncMetadata:
+            return !library.isSyncing
+        case .saveFiles:
+            return library.hasUnsavedChanges
         default:
             return true
         }
@@ -235,15 +238,19 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSToolb
             )
         group.label = "File Actions"
         group.paletteLabel = "File Actions"
-        // Sync is a placeholder until the metadata editor lands.
-        group.subitems.last?.isEnabled = false
         return group
     }
 
     @objc private func fileActionsClicked(_ sender: NSToolbarItemGroup) {
-        if sender.selectedIndex == 0 {
-            clearFiles()
+        switch sender.selectedIndex {
+        case 0: clearFiles()
+        case 1: library.syncMetadata()
+        default: break
         }
+    }
+
+    @objc private func saveFilesAction(_ sender: Any?) {
+        library.saveAll()
     }
 }
 
