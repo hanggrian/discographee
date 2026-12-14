@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 import importlib.util
 import os
 import sys
@@ -11,7 +9,10 @@ import pytest
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+# Pylint does not account for the required GI version checks before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Adw, Gio, GLib, Gtk
+# pylint: enable=wrong-import-position
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIR = ROOT / 'gtk' / 'src'
@@ -113,8 +114,8 @@ package = _load_package()
 package.APP_GRESOURCE_PATH = _resource_prefix()
 
 
-@pytest.fixture(scope='session')
-def application():
+@pytest.fixture(scope='session', name='application')
+def application_fixture():
     app = Adw.Application(
         application_id='com.hanggrian.Discographee.WidgetTests',
     )
@@ -122,6 +123,8 @@ def application():
     yield app
 
 
+# The application package is installed under its runtime alias by _load_package().
+# pylint: disable=import-outside-toplevel
 @pytest.fixture
 def window(application):
     from discographee.window import DiscographeeWindow
@@ -192,3 +195,4 @@ def track_details():
     widget = DiscographeeTrackDetails()
     yield widget
     widget.unparent()
+# pylint: enable=import-outside-toplevel

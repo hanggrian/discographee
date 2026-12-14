@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from ctypes import CDLL, c_char_p, c_int, c_void_p, string_at
 from ctypes.util import find_library
 from json import dumps, loads
@@ -16,13 +14,13 @@ def _load_library():
         candidates.append(found)
     candidates.extend(('libdiscographee-core.so', 'libdiscographee-core.dylib'))
 
-    last_error = None
+    load_error = None
     for candidate in candidates:
         try:
             return CDLL(candidate)
         except OSError as error:
-            last_error = error
-    raise OSError('Could not load the Discographee core library') from last_error
+            load_error = error
+    raise OSError('Could not load the Discographee core library') from load_error
 
 
 _lib = _load_library()

@@ -1,11 +1,9 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio
 
 
 def test_composes_artwork_and_file_list(sidebar):
-    from discographee.artworkview import DiscographeeArtworkView
-    from discographee.filelist import DiscographeeFileList
+    from discographee.artworkview import DiscographeeArtworkView  # pylint: disable=import-outside-toplevel
+    from discographee.filelist import DiscographeeFileList  # pylint: disable=import-outside-toplevel
 
     assert isinstance(sidebar.album_art, DiscographeeArtworkView)
     assert isinstance(sidebar.file_list, DiscographeeFileList)

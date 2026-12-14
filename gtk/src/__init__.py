@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 # These values are replaced by the launcher at runtime and the defaults are
 # only here for type checking convenience
 

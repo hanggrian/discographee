@@ -1,10 +1,8 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio, Gtk
 
 
 def test_factory_creates_custom_list_item(file_list):
-    from discographee.filelistitem import DiscographeeFileListItem
+    from discographee.filelistitem import DiscographeeFileListItem  # pylint: disable=import-outside-toplevel
 
     list_item = Gtk.ListItem()
     file_list.on_setup(None, list_item)

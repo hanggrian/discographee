@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from discographee.fileinfo import (
     AudioQuality,
     FileInfo,
@@ -8,7 +6,7 @@ from discographee.fileinfo import (
 
 
 def _patch_info(monkeypatch, data):
-    import discographee.fileinfo as fileinfo
+    from discographee import fileinfo  # pylint: disable=import-outside-toplevel
 
     monkeypatch.setattr(fileinfo, 'read_file_info', lambda path: data)
 

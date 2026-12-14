@@ -1,0 +1,13 @@
+name: Setup Workspace
+description: Checkout and install all dependencies
+
+runs:
+  using: composite
+  steps:
+  - uses: astral-sh/setup-uv@v10.4.2
+    with:
+      python-version: 3.15
+      enable-cache: true
+
+  - shell: bash
+    run: cd gtk && uv sync --locked

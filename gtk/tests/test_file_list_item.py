@@ -1,10 +1,8 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio
 
 
 def test_binds_file_name_and_tooltip(file_list_item):
-    from discographee.file import DiscographeeFile
+    from discographee.file import DiscographeeFile  # pylint: disable=import-outside-toplevel
 
     file = DiscographeeFile(Gio.File.new_for_path('/tmp/Track One.flac'))
     file_list_item.bind_to_file(file, lambda removed: None)
@@ -22,7 +20,7 @@ def test_displays_name_without_extension(file_list_item):
 
 
 def test_hover_and_remove_button(file_list_item):
-    from discographee.file import DiscographeeFile
+    from discographee.file import DiscographeeFile  # pylint: disable=import-outside-toplevel
 
     file = DiscographeeFile(Gio.File.new_for_path('/tmp/Track.mp3'))
     removed = []
@@ -40,7 +38,7 @@ def test_hover_and_remove_button(file_list_item):
 
 
 def test_rebinding_replaces_previous_file(file_list_item):
-    from discographee.file import DiscographeeFile
+    from discographee.file import DiscographeeFile  # pylint: disable=import-outside-toplevel
 
     first = DiscographeeFile(Gio.File.new_for_path('/tmp/first.flac'))
     second = DiscographeeFile(Gio.File.new_for_path('/tmp/second.mp3'))

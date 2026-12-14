@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gettext import gettext
 
 from gi.repository import Gio, GObject
@@ -41,14 +39,16 @@ class DiscographeeFile(GObject.Object):
         self._modified = value
 
     def load_tags(self):
-        if not self._tags_loaded:
-            self.original_tags = read_tags(self.file.get_path())
-            self._tags_loaded = True
+        if self._tags_loaded:
+            return
+        self.original_tags = read_tags(self.file.get_path())
+        self._tags_loaded = True
 
     def load_lyrics(self):
-        if not self._lyrics_loaded:
-            self.original_lyrics = read_lyrics(self.file.get_path()) or ''
-            self._lyrics_loaded = True
+        if self._lyrics_loaded:
+            return
+        self.original_lyrics = read_lyrics(self.file.get_path()) or ''
+        self._lyrics_loaded = True
 
     def original_value(self, field):
         if field == FILENAME_FIELD:
@@ -77,11 +77,14 @@ class DiscographeeFile(GObject.Object):
         filename = self.draft_tags.get(FILENAME_FIELD)
         if filename is not None:
             changes['filename'] = filename.strip()
+        # A dict comprehension cannot take a trailing comma.
+        # pylint: disable=trailing-comma-multi
         tags = {
             field: value.strip()
             for field, value in self.draft_tags.items()
             if field not in SAVE_FIELDS
         }
+        # pylint: enable=trailing-comma-multi
         if tags:
             changes['tags'] = tags
         if LYRICS_FIELD in self.draft_tags:

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from enum import Enum
 from gettext import gettext
 

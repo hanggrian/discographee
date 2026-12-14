@@ -1,10 +1,11 @@
-# SPDX-License-Identifier: MIT
-
 from gi import require_version
 
 require_version('Gdk', '4.0')
 
-from gi.repository import Gdk, GLib  # noqa: E402
+# Pylint does not account for the required GI version check before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Gdk, GLib
+# pylint: enable=wrong-import-position
 
 
 def _texture():
@@ -73,4 +74,4 @@ def test_downloading_click_is_ignored(artwork_view):
 
     artwork_view.on_download_clicked()
 
-    assert emitted == []
+    assert not emitted

@@ -2,10 +2,27 @@
 name = "discographee-gtk"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+
+[tool.poe.tasks]
+lint1 = "pylint src/ tests/"
+lint2 = "stylebook ../.github/ *.toml"
+lint.parallel = ["lint1", "lint2"]
+test = "pytest tests/"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+  "poethepoet",
+  # lint
+  "pylint==4.0.4",
+  "rulebook-pylint==0.2",
+  "regex",
+  "stylebook==0.2",
+  # test
+  "pytest",
+]
+
+[tool.coverage.run]
+omit = ["tests/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

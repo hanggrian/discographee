@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gettext import gettext
 
 from gi import require_version
@@ -7,12 +5,15 @@ from gi import require_version
 require_version('Gtk', '4.0')
 require_version('Adw', '1')
 
-from gi.repository import Adw, GObject, Gtk  # noqa: E402
+# Pylint does not account for the required GI version checks before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Adw, GObject, Gtk
 
-from . import APP_GRESOURCE_PATH  # noqa: E402
-from .file import FILENAME_FIELD, LYRICS_FIELD  # noqa: E402
-from .fileinfo import FileInfo, format_duration  # noqa: E402
-from .numberentry import NumberEntryRow  # noqa: E402
+from . import APP_GRESOURCE_PATH
+from .file import FILENAME_FIELD, LYRICS_FIELD
+from .fileinfo import FileInfo, format_duration
+from .numberentry import NumberEntryRow
+# pylint: enable=wrong-import-position
 
 METADATA_TAGS = (
     (gettext('Title'), 'title'),
@@ -127,10 +128,10 @@ class DiscographeeTrackDetails(Gtk.ScrolledWindow):
             self.file_info_quality.remove_css_class(f'quality-{quality}')
         if info.quality is None:
             self.file_info_quality.set_visible(False)
-        else:
-            self.file_info_quality.set_label(info.quality.value.upper())
-            self.file_info_quality.add_css_class(f'quality-{info.quality.value}')
-            self.file_info_quality.set_visible(True)
+            return
+        self.file_info_quality.set_label(info.quality.value.upper())
+        self.file_info_quality.add_css_class(f'quality-{info.quality.value}')
+        self.file_info_quality.set_visible(True)
 
     def on_tag_changed(self, row, _pspec, field):
         if self._updating or self._file is None:

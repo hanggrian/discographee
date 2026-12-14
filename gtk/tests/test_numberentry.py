@@ -1,10 +1,8 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gtk
 
 
 def test_filter_keeps_only_digits():
-    from discographee.numberentry import NumberEntryRow
+    from discographee.numberentry import NumberEntryRow  # pylint: disable=import-outside-toplevel
 
     assert NumberEntryRow.filter_text('12a3') == '123'
     assert NumberEntryRow.filter_text('1.5') == '15'

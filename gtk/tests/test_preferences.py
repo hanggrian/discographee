@@ -1,8 +1,5 @@
-# SPDX-License-Identifier: MIT
-
-
 def test_cover_size_default_and_selection():
-    from discographee.preferences import DiscographeePreferencesDialog
+    from discographee.preferences import DiscographeePreferencesDialog  # pylint: disable=import-outside-toplevel
 
     dialog = DiscographeePreferencesDialog()
     try:

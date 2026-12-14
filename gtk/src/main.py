@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gettext import gettext
 from sys import argv
 
@@ -8,10 +6,13 @@ from gi import require_version
 require_version('Gtk', '4.0')
 require_version('Adw', '1')
 
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+# Pylint does not account for the required GI version checks before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Adw, Gio, Gtk
 
-from . import APP_ID  # noqa: E402
-from .window import DiscographeeWindow  # noqa: E402
+from . import APP_ID
+from .window import DiscographeeWindow
+# pylint: enable=wrong-import-position
 
 
 class Application(Adw.Application):
@@ -72,7 +73,7 @@ class Application(Adw.Application):
             application_icon=APP_ID,
             developer_name='Hendra Anggrian',
             developers=['Hendra Anggrian https://github.com/hanggrian'],
-            license_type=Gtk.License.MIT_X11,
+            license_type=Gtk.License.APACHE_2_0,
             issue_url='https://github.com/hanggrian/discographee/issues',
             version=self.version + (' (dev)' if self.devel else ''),
             website='https://github.com/hanggrian/discographee',

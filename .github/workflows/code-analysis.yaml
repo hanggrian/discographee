@@ -1,0 +1,17 @@
+name: code-analysis
+
+on: [push, pull_request]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run-lint:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v6
+
+    - uses: ./.github/actions/setup-workspace
+
+    - run: cd gtk && uv run poe lint

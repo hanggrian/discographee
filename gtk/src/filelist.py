@@ -1,13 +1,14 @@
-# SPDX-License-Identifier: MIT
-
 from gi import require_version
 
 require_version('Gtk', '4.0')
 
-from gi.repository import Gio, Gtk  # noqa: E402
+# Pylint does not account for the required GI version check before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Gio, Gtk
 
-from .file import DiscographeeFile  # noqa: E402
-from .filelistitem import DiscographeeFileListItem  # noqa: E402
+from .file import DiscographeeFile
+from .filelistitem import DiscographeeFileListItem
+# pylint: enable=wrong-import-position
 
 
 class DiscographeeFileList(Gtk.ListView):
@@ -33,7 +34,7 @@ class DiscographeeFileList(Gtk.ListView):
 
         self._opened_uris = set()
 
-    def match_file(self, file, user_data):
+    def match_file(self, file, _user_data):
         return self._search_text in file.name.lower()
 
     def set_search_text(self, text):

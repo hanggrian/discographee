@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from discographee.settings import (
     COVER_ART_SIZES,
     DEFAULT_COVER_ART_SIZE,

@@ -1,7 +1,5 @@
 #!@PYTHON@
 
-# SPDX-License-Identifier: MIT
-
 from gettext import bindtextdomain, install, textdomain
 from os.path import join
 from signal import SIG_DFL, SIGINT, signal

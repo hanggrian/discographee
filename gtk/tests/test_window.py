@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gdk, Gio
 
 
@@ -13,8 +11,8 @@ class FakeFileInfo:
 
 
 def _patch_core(monkeypatch):
-    import discographee.file as file_module
-    import discographee.trackdetails as trackdetails
+    import discographee.file as file_module  # pylint: disable=import-outside-toplevel
+    from discographee import trackdetails  # pylint: disable=import-outside-toplevel
 
     monkeypatch.setattr(file_module, 'read_tags', lambda path: {})
     monkeypatch.setattr(file_module, 'read_lyrics', lambda path: '')

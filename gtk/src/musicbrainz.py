@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from .core import download_cover_search, lookup_recording, lookup_release, search_releases
 
 

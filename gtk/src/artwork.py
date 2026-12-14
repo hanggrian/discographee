@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from os import listdir
 from os.path import join, isfile
 
@@ -19,15 +17,17 @@ def find_artwork(folder):
 
     for candidate in PRIORITY_NAMES:
         entry = by_lower_name.get(candidate)
-        if entry is not None:
-            path = join(folder, entry)
-            if isfile(path):
-                return path
+        if entry is None:
+            continue
+        path = join(folder, entry)
+        if isfile(path):
+            return path
 
     for entry in entries:
         lower = entry.lower()
-        if lower.endswith('.png') or lower.endswith('.jpg'):
-            path = join(folder, entry)
-            if isfile(path):
-                return path
+        if not lower.endswith(('.png', '.jpg')):
+            continue
+        path = join(folder, entry)
+        if isfile(path):
+            return path
     return None

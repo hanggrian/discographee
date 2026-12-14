@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gettext import gettext, ngettext
 from os import listdir
 from os.path import basename, dirname, isdir, isfile, join
@@ -10,18 +8,21 @@ from gi import require_version
 require_version('Gtk', '4.0')
 require_version('Adw', '1')
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+# Pylint does not account for the required GI version checks before imports
+# pylint: disable=wrong-import-position
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from . import APP_GRESOURCE_PATH  # noqa: E402
-from .artwork import find_artwork  # noqa: E402
+from . import APP_GRESOURCE_PATH
+from .artwork import find_artwork
 
 # Register the custom widget GTypes used by the window template
-from .emptystate import DiscographeeEmptyState  # noqa: E402, F401
-from .musicbrainz import run_cover_download_search, run_lookup, run_release_search  # noqa: E402
-from .preferences import DiscographeePreferencesDialog  # noqa: E402
-from .settings import get_settings  # noqa: E402
-from .sidebar import DiscographeeSidebar  # noqa: E402, F401
-from .trackdetails import DiscographeeTrackDetails  # noqa: E402, F401
+from .emptystate import DiscographeeEmptyState  # pylint: disable=unused-import
+from .musicbrainz import run_cover_download_search, run_lookup, run_release_search
+from .preferences import DiscographeePreferencesDialog
+from .settings import get_settings
+from .sidebar import DiscographeeSidebar  # pylint: disable=unused-import
+from .trackdetails import DiscographeeTrackDetails  # pylint: disable=unused-import
+# pylint: enable=wrong-import-position
 
 AUDIO_MIMES = (
     'application/ogg',
@@ -47,6 +48,7 @@ AUDIO_MIMES = (
 
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/window.ui')
+# pylint: disable=too-many-instance-attributes,too-many-public-methods
 class DiscographeeWindow(Adw.ApplicationWindow):
     __gtype_name__ = 'DiscographeeWindow'
 
@@ -114,7 +116,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.show_file_chooser()
 
     @Gtk.Template.Callback()
-    def add_file(self, *args):
+    def add_file(self, *_args):
         self.show_file_chooser()
 
     def show_file_chooser(self):
@@ -136,7 +138,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
 
         if self.has_unsaved_changes():
             self.show_save_changes_dialog(
-                lambda: self.start_folder_scan(roots, replace=True)
+                lambda: self.start_folder_scan(roots, replace=True),
             )
         else:
             self.start_folder_scan(roots, replace=True)
@@ -182,14 +184,14 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(Adw.Toast(title=title))
         return GLib.SOURCE_REMOVE
 
-    def update_file_info(self, *args):
+    def update_file_info(self, *_args):
         file = self.current_file()
         self.track_details.set_file(file)
         self.update_album_art(file)
         self.update_window_title(file)
         self.update_save_action()
 
-    def update_container(self, *args):
+    def update_container(self, *_args):
         has_files = self.file_list.files.get_n_items() > 0
         self.container_stack.set_visible_child(self.split_view if has_files else self.no_file)
 
@@ -200,10 +202,14 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         return file
 
     def has_unsaved_changes(self):
+        files = self.file_list.files
+        # A generator expression cannot take a trailing comma.
+        # pylint: disable=trailing-comma-multi
         return any(
-            self.file_list.files.get_item(index).modified
-            for index in range(self.file_list.files.get_n_items())
+            files.get_item(index).modified
+            for index in range(files.get_n_items())
         )
+        # pylint: enable=trailing-comma-multi
 
     def update_window_title(self, file):
         count = self.file_list.files.get_n_items()
@@ -243,7 +249,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def set_artwork_downloading(self, downloading):
         self.album_art.set_downloading(downloading)
 
-    def download_artwork(self, *args):
+    def download_artwork(self, *_args):
         if self.album_art.is_downloading or self.current_file() is None:
             return
         if self.album_art.has_artwork():
@@ -292,7 +298,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
                 size,
                 folder,
             )
-        except Exception:
+        except Exception:  # pylint: disable=broad-exception-caught
             artwork = None
         GLib.idle_add(self.on_cover_downloaded, artwork, token)
 
@@ -311,7 +317,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(Adw.Toast(title=gettext('Artwork downloaded')))
         return GLib.SOURCE_REMOVE
 
-    def update_save_action(self, *args):
+    def update_save_action(self, *_args):
         has_unsaved_changes = self.has_unsaved_changes()
         self.save_button.set_sensitive(has_unsaved_changes)
 
@@ -346,7 +352,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         return True
 
     @Gtk.Template.Callback()
-    def remove_files(self, *args):
+    def remove_files(self, *_args):
         if not self.has_unsaved_changes():
             self.clear_files()
             return
@@ -383,12 +389,12 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.file_list.clear()
         self.search_button.set_active(False)
 
-    def show_preferences_dialog(self, *args):
+    def show_preferences_dialog(self, *_args):
         self.preferences_dialog = DiscographeePreferencesDialog()
         self.preferences_dialog.present(self)
 
     @Gtk.Template.Callback()
-    def sync_metadata(self, *args):
+    def sync_metadata(self, *_args):
         album_ids = []
         track_ids = []
         files_with_ids = 0
@@ -451,7 +457,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def search_musicbrainz(self, artist, album, token):
         try:
             results = run_release_search(artist, album)
-        except Exception:
+        except Exception:  # pylint: disable=broad-exception-caught
             results = []
         GLib.idle_add(self.on_musicbrainz_search, results, token)
 
@@ -471,7 +477,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def lookup_musicbrainz(self, entity, mbid, token):
         try:
             data = run_lookup(entity, mbid)
-        except Exception:
+        except Exception:  # pylint: disable=broad-exception-caught
             data = None
         GLib.idle_add(self.on_musicbrainz_lookup, entity, data, token)
 
@@ -546,14 +552,15 @@ class DiscographeeWindow(Adw.ApplicationWindow):
                 file.set_tag_value('date', date)
             if track_total:
                 file.set_tag_value('tracktotal', str(track_total))
-            if track is not None:
-                file.set_tag_value('tracknumber', str(track['number']))
-                file.set_tag_value('discnumber', str(track['disc']))
-                if track['title']:
-                    file.set_tag_value('title', track['title'])
-                track_artist = ', '.join(track.get('artists', []))
-                if track_artist:
-                    file.set_tag_value('artist', track_artist)
+            if track is None:
+                continue
+            file.set_tag_value('tracknumber', str(track['number']))
+            file.set_tag_value('discnumber', str(track['disc']))
+            if track['title']:
+                file.set_tag_value('title', track['title'])
+            track_artist = ', '.join(track.get('artists', []))
+            if track_artist:
+                file.set_tag_value('artist', track_artist)
         return len(files)
 
     def apply_musicbrainz_recording(self, data):
@@ -567,10 +574,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         return len(files)
 
     def musicbrainz_targets(self):
-        files = [
-            self.file_list.files.get_item(index)
-            for index in range(self.file_list.files.get_n_items())
-        ]
+        files = []
+        for index in range(self.file_list.files.get_n_items()):
+            files.append(self.file_list.files.get_item(index))
         for file in files:
             file.load_tags()
         return files
@@ -597,7 +603,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     @Gtk.Template.Callback()
-    def save_metadata(self, *args):
+    def save_metadata(self, *_args):
         saved = 0
         failed = 0
         for index in range(self.file_list.files.get_n_items()):
@@ -628,14 +634,14 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     def on_search_toggled(self, button, *args):
         self.sidebar.set_search_mode(button.get_active())
 
-    def on_search_mode_changed(self, sidebar, enabled):
+    def on_search_mode_changed(self, _sidebar, enabled):
         if self.search_button.get_active() != enabled:
             self.search_button.set_active(enabled)
 
     @Gtk.Template.Callback()
-    def show_sidebar(self, *args):
+    def show_sidebar(self, *_args):
         self.split_view.set_show_sidebar(True)
 
     @Gtk.Template.Callback()
-    def hide_sidebar(self, *args):
+    def hide_sidebar(self, *_args):
         self.split_view.set_show_sidebar(False)

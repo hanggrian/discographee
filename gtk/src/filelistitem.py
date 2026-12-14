@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from os.path import splitext
 
 from gi import require_version
@@ -7,9 +5,12 @@ from gi import require_version
 require_version('Gtk', '4.0')
 require_version('Adw', '1')
 
-from gi.repository import GObject, Gtk  # noqa: E402
+# Pylint does not account for the required GI version checks before imports
+# pylint: disable=wrong-import-position
+from gi.repository import GObject, Gtk
 
-from . import APP_GRESOURCE_PATH  # noqa: E402
+from . import APP_GRESOURCE_PATH
+# pylint: enable=wrong-import-position
 
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/filelistitem.ui')
@@ -71,6 +72,6 @@ class DiscographeeFileListItem(Gtk.Box):
         self.remove_button.set_visible(False)
 
     @Gtk.Template.Callback()
-    def remove(self, *args):
+    def remove(self, *_args):
         if self._on_remove and self.file:
             self._on_remove(self.file)

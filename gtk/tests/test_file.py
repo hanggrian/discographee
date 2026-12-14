@@ -1,24 +1,22 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio
 
 
 def _make_file(path='/tmp/Album/Track One.flac'):
-    from discographee.file import DiscographeeFile
+    from discographee.file import DiscographeeFile  # pylint: disable=import-outside-toplevel
 
     return DiscographeeFile(Gio.File.new_for_path(path))
 
 
 def _patch_reads(monkeypatch, tags=None, lyrics=None):
-    import discographee.file as file_module
+    import discographee.file as file_module  # pylint: disable=import-outside-toplevel
 
     calls = {'tags': 0, 'lyrics': 0}
 
-    def read_tags(path):
+    def read_tags(_path):
         calls['tags'] += 1
         return dict(tags or {})
 
-    def read_lyrics(path):
+    def read_lyrics(_path):
         calls['lyrics'] += 1
         return lyrics
 
@@ -28,7 +26,7 @@ def _patch_reads(monkeypatch, tags=None, lyrics=None):
 
 
 def _patch_save(monkeypatch, result):
-    import discographee.file as file_module
+    import discographee.file as file_module  # pylint: disable=import-outside-toplevel
 
     calls = []
 
@@ -121,7 +119,7 @@ def test_saving_unmodified_file_is_noop(monkeypatch):
     calls = _patch_save(monkeypatch, {'path': '/tmp/Album/Track One.flac'})
 
     assert _make_file().save() is None
-    assert calls == []
+    assert not calls
 
 
 def test_save_persists_drafts_and_clears_modified_state(monkeypatch):

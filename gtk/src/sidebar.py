@@ -1,23 +1,28 @@
-# SPDX-License-Identifier: MIT
-
 from gi import require_version
 
 require_version('Gtk', '4.0')
 
-from gi.repository import GObject, Gtk  # noqa: E402
+# Pylint does not account for the required GI version check before imports
+# pylint: disable=wrong-import-position
+from gi.repository import GObject, Gtk
 
-from . import APP_GRESOURCE_PATH  # noqa: E402
+from . import APP_GRESOURCE_PATH
 
 # Register the custom widget GTypes used by the sidebar template
-from .artworkview import DiscographeeArtworkView  # noqa: E402, F401
-from .filelist import DiscographeeFileList  # noqa: E402, F401
+from .artworkview import DiscographeeArtworkView  # pylint: disable=unused-import
+from .filelist import DiscographeeFileList  # pylint: disable=unused-import
+# pylint: enable=wrong-import-position
 
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/sidebar.ui')
 class DiscographeeSidebar(Gtk.Box):
     __gtype_name__ = 'DiscographeeSidebar'
     __gsignals__ = {
-        'search-mode-changed': (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
+        'search-mode-changed': (
+            GObject.SignalFlags.RUN_FIRST,
+            None,
+            (bool,),  # pylint: disable=trailing-comma-single
+        ),
     }
 
     search_bar = Gtk.Template.Child()

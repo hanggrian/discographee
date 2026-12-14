@@ -1,0 +1,49 @@
+name: discographee
+arch: ${PACKAGE_ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+section: sound
+priority: optional
+maintainer: Hendra Anggrian
+description: GTK application for browsing music discographies
+homepage: https://github.com/hanggrian/discographee
+license: Apache-2.0
+
+scripts:
+  postinstall: packaging/refresh-schemas.sh
+  postremove: packaging/refresh-schemas.sh
+
+contents:
+- src: ${PACKAGE_ROOT}/
+  dst: /
+  type: tree
+  expand: true
+
+overrides:
+  deb:
+    depends:
+    - python3
+    - python3-gi
+    - gir1.2-gtk-4.0
+    - gir1.2-adw-1
+    - libglib2.0-bin
+    - libtag1v5
+    - libcurl4
+    - libjansson4
+  rpm:
+    depends:
+    - python3-gobject
+    - gtk4
+    - libadwaita
+    - taglib
+    - libcurl
+    - jansson
+  archlinux:
+    depends:
+    - python-gobject
+    - gtk4
+    - libadwaita
+    - taglib
+    - curl
+    - jansson

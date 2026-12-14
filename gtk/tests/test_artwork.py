@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from os.path import basename
 
 from discographee.artwork import find_artwork

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio
 
 from discographee.fileinfo import AudioQuality
@@ -15,8 +13,8 @@ class FakeFileInfo:
 
 
 def _patch(monkeypatch, tags=None, lyrics='First line'):
-    import discographee.file as file_module
-    import discographee.trackdetails as trackdetails
+    import discographee.file as file_module  # pylint: disable=import-outside-toplevel
+    from discographee import trackdetails  # pylint: disable=import-outside-toplevel
 
     monkeypatch.setattr(file_module, 'read_tags', lambda path: dict(tags or {}))
     monkeypatch.setattr(file_module, 'read_lyrics', lambda path: lyrics)
@@ -24,7 +22,7 @@ def _patch(monkeypatch, tags=None, lyrics='First line'):
 
 
 def _make_file(path='/tmp/Test Album/01 - Song.flac'):
-    from discographee.file import DiscographeeFile
+    from discographee.file import DiscographeeFile  # pylint: disable=import-outside-toplevel
 
     return DiscographeeFile(Gio.File.new_for_path(path))
 
@@ -76,7 +74,7 @@ def test_editing_lyrics_updates_draft(track_details, monkeypatch):
 
 
 def test_number_rows_use_number_entry(track_details):
-    from discographee.numberentry import NumberEntryRow
+    from discographee.numberentry import NumberEntryRow  # pylint: disable=import-outside-toplevel
 
     for field in ('tracknumber', 'tracktotal', 'discnumber'):
         assert isinstance(track_details.tag_rows[field], NumberEntryRow)

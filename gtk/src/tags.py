@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from .core import read_lyrics as _read_lyrics
 from .core import read_tags as _read_tags
 from .core import save_file as _save_file

@@ -1,5 +1,3 @@
-# SPDX-License-Identifier: MIT
-
 from gi.repository import Gio
 
 SETTINGS_ID = 'com.hanggrian.Discographee'
