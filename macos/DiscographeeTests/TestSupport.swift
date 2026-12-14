@@ -151,6 +151,14 @@ enum TestSupport {
         }
     }
 
+    /// Writes a short MPEG-1 Layer III stream (stereo, 44.1 kHz, 128 kbps)
+    static func addMP3(_ name: String, to folder: URL) {
+        let frameLength = 144 * 128_000 / 44_100
+        let header = Data([0xFF, 0xFB, 0x90, 0x00])
+        let frame = header + Data(repeating: 0, count: frameLength - header.count)
+        try? (frame + frame + frame).write(to: folder.appendingPathComponent(name))
+    }
+
     static func removeTemporaryFolder(_ folder: URL) {
         try? FileManager.default.removeItem(at: folder)
     }

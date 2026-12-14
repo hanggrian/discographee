@@ -52,6 +52,10 @@ int dc_write_tags_json(const char *path, const char *json);
  *   bits_per_sample integer or null
  *   bitrate         kbps (integer) or null
  *   quality         "low", "high", "max" or null (TIDAL-style tiers)
+ *   stream_label    human-readable stream description, e.g.
+ *                   "44.1 kHz / 16 bit FLAC" or "320 kbps MP3"; MP3 omits
+ *                   the sample rate and the key is omitted for files without
+ *                   a known extension
  */
 char *dc_read_file_info_json(const char *path);
 

@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include <jansson.h>
 
@@ -106,6 +107,57 @@ namespace {
             return wav->bitsPerSample();
         }
         return 0;
+    }
+
+    std::string format_sample_rate(int rate) {
+        if (rate <= 0) {
+            return std::string();
+        }
+        if (rate % 1000 == 0) {
+            return std::to_string(rate / 1000) + " kHz";
+        }
+        char text[32];
+        snprintf(text, sizeof text, "%.1f kHz", rate / 1000.0);
+        return text;
+    }
+
+    // Human-readable stream description shared by the front ends, e.g.
+    // "44.1 kHz / 16 bit FLAC". MP3 leaves out the sample rate because its
+    // constant 44.1 kHz says less than the bitrate.
+    std::string stream_label_for(
+        const std::string &format,
+        int bits,
+        int rate,
+        int bitrate
+    ) {
+        std::vector<std::string> parts;
+        if (format != "MP3") {
+            std::string sample_rate = format_sample_rate(rate);
+            if (!sample_rate.empty()) {
+                parts.push_back(sample_rate);
+            }
+        }
+        if (bits > 0) {
+            parts.push_back(std::to_string(bits) + " bit");
+        }
+        if (format == "MP3" && bitrate > 0) {
+            parts.push_back(std::to_string(bitrate) + " kbps");
+        }
+
+        std::string description;
+        for (const std::string &part: parts) {
+            if (!description.empty()) {
+                description += " / ";
+            }
+            description += part;
+        }
+        if (description.empty()) {
+            return format;
+        }
+        if (format.empty()) {
+            return description;
+        }
+        return description + " " + format;
     }
 
     void set_json_string(json_t *object, const char *key, const std::string &value) {
@@ -360,6 +412,7 @@ extern "C" char *dc_read_file_info_json(const char *path) {
         json_object_set_new(root, "bits_per_sample", json_null());
         json_object_set_new(root, "bitrate", json_null());
         json_object_set_new(root, "quality", json_null());
+        set_json_string(root, "stream_label", stream_label_for(format_name, 0, 0, 0));
         return dump_json(root);
     }
 
@@ -387,6 +440,11 @@ extern "C" char *dc_read_file_info_json(const char *path) {
         root,
         "quality",
         json_string(quality_for(format_name, bits, rate))
+    );
+    set_json_string(
+        root,
+        "stream_label",
+        stream_label_for(format_name, bits, rate, properties->bitrate())
     );
 
     return dump_json(root);

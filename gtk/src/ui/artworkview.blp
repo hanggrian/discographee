@@ -1,0 +1,54 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeeArtworkView: Adw.Bin {
+  width-request: 196;
+  height-request: 196;
+  halign: center;
+  valign: start;
+  margin-top: 18;
+  margin-bottom: 18;
+  accessible-role: group;
+
+  styles [
+    "album-cover",
+  ]
+
+  Stack stack {
+    transition-type: crossfade;
+
+    Button placeholder_button {
+      halign: center;
+      valign: center;
+      tooltip-text: _("Download cover art");
+      clicked => $on_download_clicked();
+
+      styles [
+        "flat",
+      ]
+
+      child: Stack placeholder_stack {
+        transition-type: crossfade;
+
+        Image download_icon {
+          icon-name: "folder-download-symbolic";
+          pixel-size: 96;
+          accessible-role: presentation;
+        }
+
+        Adw.Spinner spinner {
+          width-request: 48;
+          height-request: 48;
+          accessible-role: presentation;
+        }
+      };
+    }
+
+    Picture picture {
+      content-fit: cover;
+      can-shrink: true;
+      overflow: hidden;
+      accessible-role: presentation;
+    }
+  }
+}

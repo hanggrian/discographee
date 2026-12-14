@@ -26,4 +26,16 @@ final class FileInfoTests: XCTestCase {
         XCTAssertNil(info.quality)
         XCTAssertNil(info.length)
     }
+
+    func testMP3StreamLabelHidesSampleRate() {
+        let folder = TestSupport.makeTemporaryFolder()
+        defer { TestSupport.removeTemporaryFolder(folder) }
+        TestSupport.addMP3("track.mp3", to: folder)
+
+        let info = FileInfo(path: folder.appendingPathComponent("track.mp3").path)
+
+        XCTAssertEqual(info.sampleRate, 44100)
+        XCTAssertEqual(info.bitrate, 128)
+        XCTAssertEqual(info.streamLabel, "128 kbps MP3")
+    }
 }

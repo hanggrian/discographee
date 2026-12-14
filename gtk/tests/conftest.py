@@ -40,8 +40,8 @@ def _find_core_library():
     )
     for name in names:
         for directory in (
-            ROOT / 'shared' / 'output' / 'src',
-            ROOT / 'shared' / 'src' / 'output',
+            ROOT / 'lib' / 'output' / 'src',
+            ROOT / 'lib' / 'src' / 'output',
         ):
             path = directory / name
             if path.is_file():
@@ -93,7 +93,7 @@ core_library = _find_core_library()
 if core_library is None:
     raise pytest.UsageError(
         'discographee-core library not found; '
-        'run "meson compile -C shared/output" or set DISCOGRAPHEE_CORE_LIB',
+        'run "meson compile -C lib/output" or set DISCOGRAPHEE_CORE_LIB',
     )
 
 os.environ['DISCOGRAPHEE_CORE_LIB'] = str(core_library)
@@ -142,7 +142,7 @@ def file_list():
 
 @pytest.fixture
 def file_list_item():
-    from discographee.filelist import DiscographeeFileListItem
+    from discographee.filelistitem import DiscographeeFileListItem
 
     widget = DiscographeeFileListItem()
     yield widget
@@ -154,5 +154,41 @@ def number_entry():
     from discographee.numberentry import NumberEntryRow
 
     widget = NumberEntryRow()
+    yield widget
+    widget.unparent()
+
+
+@pytest.fixture
+def empty_state():
+    from discographee.emptystate import DiscographeeEmptyState
+
+    widget = DiscographeeEmptyState()
+    yield widget
+    widget.unparent()
+
+
+@pytest.fixture
+def artwork_view():
+    from discographee.artworkview import DiscographeeArtworkView
+
+    widget = DiscographeeArtworkView()
+    yield widget
+    widget.unparent()
+
+
+@pytest.fixture
+def sidebar():
+    from discographee.sidebar import DiscographeeSidebar
+
+    widget = DiscographeeSidebar()
+    yield widget
+    widget.unparent()
+
+
+@pytest.fixture
+def track_details():
+    from discographee.trackdetails import DiscographeeTrackDetails
+
+    widget = DiscographeeTrackDetails()
     yield widget
     widget.unparent()

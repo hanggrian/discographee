@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="@APP_GRESOURCE_PATH@">
+    <file>ui/artworkview.ui</file>
+    <file>ui/emptystate.ui</file>
     <file>ui/filelistitem.ui</file>
     <file>ui/preferences.ui</file>
+    <file>ui/sidebar.ui</file>
     <file>style.css</file>
+    <file>ui/trackdetails.ui</file>
     <file>ui/window.ui</file>
   </gresource>
 </gresources>

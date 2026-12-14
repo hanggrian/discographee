@@ -30,10 +30,3 @@ def test_entry_keeps_valid_number(number_entry):
 
 def test_entry_requests_number_input(number_entry):
     assert number_entry.get_input_purpose() == Gtk.InputPurpose.NUMBER
-
-
-def test_window_number_rows_use_number_entry(window):
-    from discographee.numberentry import NumberEntryRow
-
-    for field in ('tracknumber', 'tracktotal', 'discnumber'):
-        assert isinstance(window._tag_rows[field], NumberEntryRow)

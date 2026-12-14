@@ -125,11 +125,11 @@ final class TrackFile: ObservableObject, Identifiable, Hashable {
         for (key, value) in draftTags {
             switch Field(rawValue: key) {
             case .filename:
-                changes["filename"] = value
+                changes["filename"] = value.trimmingCharacters(in: .whitespacesAndNewlines)
             case .lyrics:
                 changes["lyrics"] = value
             case .some:
-                tags[key] = value
+                tags[key] = value.trimmingCharacters(in: .whitespacesAndNewlines)
             case nil:
                 continue
             }

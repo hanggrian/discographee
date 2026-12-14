@@ -1,1 +1,1 @@
-#include "../../shared/src/include/discographee/core.h"
+#include "../../lib/src/include/discographee/core.h"

@@ -66,6 +66,11 @@ static void test_file_info_missing_file(void) {
     g_assert_true(json_is_null(json_object_get(root, "channels")));
     g_assert_true(json_is_null(json_object_get(root, "sample_rate")));
     g_assert_true(json_is_null(json_object_get(root, "quality")));
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "stream_label")),
+        ==,
+        "FLAC"
+    );
     json_decref(root);
 
     root = test_parse_json(
@@ -73,6 +78,7 @@ static void test_file_info_missing_file(void) {
     );
     g_assert_null(json_object_get(root, "format"));
     g_assert_true(json_is_false(json_object_get(root, "stream")));
+    g_assert_null(json_object_get(root, "stream_label"));
     json_decref(root);
 }
 
@@ -107,6 +113,11 @@ static void test_file_info_valid_wav(void) {
         0.01
     );
     g_assert_cmpstr(json_string_value(json_object_get(root, "quality")), ==, "high");
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "stream_label")),
+        ==,
+        "44.1 kHz / 16 bit WAV"
+    );
     json_decref(root);
 
     root = test_parse_json(dc_read_file_info_json(hires));
@@ -121,12 +132,44 @@ static void test_file_info_valid_wav(void) {
         24
     );
     g_assert_cmpstr(json_string_value(json_object_get(root, "quality")), ==, "max");
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "stream_label")),
+        ==,
+        "192 kHz / 24 bit WAV"
+    );
     json_decref(root);
 
     test_remove_tree(dir);
     g_free(dir);
     g_free(track);
     g_free(hires);
+}
+
+static void test_file_info_mp3_label(void) {
+    char *dir = test_make_temp_dir();
+    char *track = test_temp_file(dir, "track.mp3");
+    test_write_mp3(track);
+
+    json_t *root = test_parse_json(dc_read_file_info_json(track));
+    g_assert_cmpstr(json_string_value(json_object_get(root, "format")), ==, "MP3");
+    g_assert_cmpint(
+        json_integer_value(json_object_get(root, "sample_rate")),
+        ==,
+        44100
+    );
+    g_assert_cmpint(
+        json_integer_value(json_object_get(root, "bitrate")),
+        ==,
+        128
+    );
+    const char *label = json_string_value(json_object_get(root, "stream_label"));
+    g_assert_cmpstr(label, ==, "128 kbps MP3");
+    g_assert_null(strstr(label, "kHz"));
+    json_decref(root);
+
+    test_remove_tree(dir);
+    g_free(dir);
+    g_free(track);
 }
 
 static void test_tags_roundtrip(void) {
@@ -230,6 +273,11 @@ static void test_file_info_empty_file(void) {
         0
     );
     g_assert_cmpstr(json_string_value(json_object_get(root, "quality")), ==, "low");
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "stream_label")),
+        ==,
+        "MP3"
+    );
     json_decref(root);
 
     root = test_parse_json(dc_read_file_info_json(unsupported));
@@ -237,6 +285,11 @@ static void test_file_info_empty_file(void) {
     g_assert_true(json_is_false(json_object_get(root, "stream")));
     g_assert_true(json_is_null(json_object_get(root, "channels")));
     g_assert_true(json_is_null(json_object_get(root, "quality")));
+    g_assert_cmpstr(
+        json_string_value(json_object_get(root, "stream_label")),
+        ==,
+        "TXT"
+    );
     json_decref(root);
 
     test_remove_tree(dir);
@@ -507,6 +560,10 @@ void register_metadata_tests(void) {
     g_test_add_func(
         "/metadata/file-info/valid-wav",
         test_file_info_valid_wav
+    );
+    g_test_add_func(
+        "/metadata/file-info/mp3-label",
+        test_file_info_mp3_label
     );
     g_test_add_func("/metadata/tags/roundtrip", test_tags_roundtrip);
     g_test_add_func(

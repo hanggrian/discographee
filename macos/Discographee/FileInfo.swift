@@ -15,6 +15,7 @@ struct FileInfo {
     let bitsPerSample: Int?
     let bitrate: Int?
     let quality: Quality?
+    let streamLabel: String?
 
     init(path: String) {
         let data = Core.readFileInfo(path) ?? [:]
@@ -25,26 +26,7 @@ struct FileInfo {
         bitsPerSample = data["bits_per_sample"] as? Int
         bitrate = data["bitrate"] as? Int
         quality = (data["quality"] as? String).flatMap(Quality.init(rawValue:))
-    }
-
-    /// Human-readable stream description, e.g. "44.1 kHz / 16 bit FLAC"
-    var streamLabel: String? {
-        var parts: [String] = []
-        if let sampleRate = Self.formatSampleRate(sampleRate) {
-            parts.append(sampleRate)
-        }
-        if let bitsPerSample {
-            parts.append("\(bitsPerSample) bit")
-        }
-        if format == "MP3", let bitrate {
-            parts.append("\(bitrate) kbps")
-        }
-
-        let description = parts.joined(separator: " / ")
-        if !format.isEmpty {
-            return description.isEmpty ? format : "\(description) \(format)"
-        }
-        return description.isEmpty ? nil : description
+        streamLabel = data["stream_label"] as? String
     }
 
     var channelLabel: String? {
@@ -66,14 +48,5 @@ struct FileInfo {
             return "\(hours):\(String(format: "%02d", minutes)):\(String(format: "%02d", secs))"
         }
         return "\(minutes):\(String(format: "%02d", secs))"
-    }
-
-    private static func formatSampleRate(_ rate: Int?) -> String? {
-        guard let rate else { return nil }
-        let khz = Double(rate) / 1000
-        if khz == khz.rounded() {
-            return "\(Int(khz)) kHz"
-        }
-        return String(format: "%.1f kHz", khz)
     }
 }

@@ -16,20 +16,12 @@ wheels/
 build/
 site/
 
-# WebStorm
-node_modules/
-docs/
-coverage/
-dist/
-test-report.junit.xml
-tsconfig.tsbuildinfo
-
 # CLion
 /gtk/output/
 /gtk/build/
-/shared/output/
-/shared/output-macos/
-/shared/build/
+/lib/output/
+/lib/output-macos/
+/lib/build/
 
 # Xcode
 /macos/output/

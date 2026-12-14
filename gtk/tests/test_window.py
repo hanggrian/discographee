@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-from gi.repository import Gdk, Gio, Gtk
+from gi.repository import Gdk, Gio
 
 
 class FakeFileInfo:
@@ -13,12 +13,12 @@ class FakeFileInfo:
 
 
 def _patch_core(monkeypatch):
-    import discographee.filelist as filelist
-    import discographee.window as window
+    import discographee.file as file_module
+    import discographee.trackdetails as trackdetails
 
-    monkeypatch.setattr(filelist, 'read_tags', lambda path: {})
-    monkeypatch.setattr(filelist, 'read_lyrics', lambda path: '')
-    monkeypatch.setattr(window, 'FileInfo', FakeFileInfo)
+    monkeypatch.setattr(file_module, 'read_tags', lambda path: {})
+    monkeypatch.setattr(file_module, 'read_lyrics', lambda path: '')
+    monkeypatch.setattr(trackdetails, 'FileInfo', FakeFileInfo)
 
 
 def test_starts_with_empty_state(window):
@@ -28,8 +28,17 @@ def test_starts_with_empty_state(window):
     assert window.save_button.get_sensitive() is False
 
 
+def test_empty_state_button_opens_folder(window, monkeypatch):
+    opened = []
+    monkeypatch.setattr(window, 'show_file_chooser', lambda: opened.append(True))
+
+    window.no_file_status.open_folder_button.emit('clicked')
+
+    assert opened == [True]
+
+
 def test_search_button_toggles_search_bar(window):
-    search_bar = window.search_entry.get_ancestor(Gtk.SearchBar)
+    search_bar = window.sidebar.search_bar
 
     assert search_bar.get_search_mode() is False
 
@@ -53,6 +62,16 @@ def test_adding_file_switches_to_split_view(window, monkeypatch):
     assert window.save_button.get_sensitive() is False
 
 
+def test_adding_file_populates_track_details(window, monkeypatch):
+    _patch_core(monkeypatch)
+
+    window.file_list.add_file(
+        Gio.File.new_for_path('/tmp/Test Album/Track 1.mp3'),
+    )
+
+    assert window.track_details.file is window.current_file()
+
+
 def test_search_filters_window_file_list(window, monkeypatch):
     _patch_core(monkeypatch)
     window.file_list.add_file(
@@ -62,19 +81,19 @@ def test_search_filters_window_file_list(window, monkeypatch):
         Gio.File.new_for_path('/tmp/Test Album/Track 2.flac'),
     )
 
-    window.search_entry.set_text('track 2')
-    window.on_search_changed(window.search_entry)
+    window.sidebar.search_entry.set_text('track 2')
+    window.sidebar.on_search_changed(window.sidebar.search_entry)
 
     assert window.file_list.filter_model.get_n_items() == 1
     assert window.file_list.filter_model.get_item(0).name == 'Track 2.flac'
 
 
 def test_disabling_search_clears_query(window):
-    window.search_entry.set_text('query')
+    window.sidebar.search_entry.set_text('query')
     window.search_button.set_active(True)
     window.search_button.set_active(False)
 
-    assert window.search_entry.get_text() == ''
+    assert window.sidebar.search_entry.get_text() == ''
 
 
 def test_show_and_hide_sidebar(window):

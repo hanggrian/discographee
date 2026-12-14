@@ -17,7 +17,6 @@ application is built with GTK and Python.
 
 ## macOS app
 
-> Work in progress.
+![macOS preview](https://github.com/hanggrian/discographee/raw/assets/preview_macos.png)
 
-The macOS application is built with AppKit and SwiftUI.
-
+The port for macOS is built with AppKit and SwiftUI.

@@ -12,15 +12,6 @@ class AudioQuality(Enum):
     MAX = 'max'
 
 
-def format_sample_rate(rate):
-    if not rate:
-        return None
-    khz = rate / 1000
-    if khz == int(khz):
-        return f'{int(khz)} kHz'
-    return f'{khz:.1f} kHz'
-
-
 def format_duration(seconds):
     if seconds is None:
         return None
@@ -43,26 +34,10 @@ class FileInfo:
         self.sample_rate = data.get('sample_rate')
         self.bits_per_sample = data.get('bits_per_sample')
         self.bitrate = data.get('bitrate')
+        self.stream_label = data.get('stream_label')
 
         quality = data.get('quality')
         self.quality = AudioQuality(quality) if quality else None
-
-    @property
-    def stream_label(self):
-        """Human-readable stream description, e.g. "44.1 kHz / 16 bit FLAC"."""
-        parts = []
-        sample_rate = format_sample_rate(self.sample_rate)
-        if sample_rate:
-            parts.append(sample_rate)
-        if self.bits_per_sample:
-            parts.append(gettext('%d bit') % self.bits_per_sample)
-        if self.format == 'MP3' and self.bitrate:
-            parts.append(gettext('%d kbps') % self.bitrate)
-
-        description = ' / '.join(parts)
-        if self.format:
-            return f'{description} {self.format}' if description else self.format
-        return description or None
 
     @property
     def channel_label(self):

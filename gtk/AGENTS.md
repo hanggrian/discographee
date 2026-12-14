@@ -7,16 +7,16 @@ GTK 4 / libadwaita front-end for Discographee, built with Python and Blueprint.
 - Python 3 with PyGObject
 - GTK 4 and libadwaita
 - Meson, Ninja, and blueprint-compiler
-- Shared core library (`shared/src/`): C/C++ compiler, TagLib, libcurl, jansson
+- Shared core library (`lib/src/`): C/C++ compiler, TagLib, libcurl, jansson
 
 ## Shared core
 
 OS-independent functionality (tag reading/writing, file saving and renaming,
 stream information, sidecar lyrics, MusicBrainz and cover art) lives in the C
-core project under `../shared`. Build and install it before running the app:
+core project under `../lib`. Build and install it before running the app:
 
 ```sh
-meson setup --prefix=/usr build ../shared
+meson setup --prefix=/usr build ../lib
 meson compile -C build
 sudo meson install -C build
 ```
@@ -62,10 +62,13 @@ make test
 ```
 
 The merged `test` recipe detects the operating system and, on Linux, builds
-the core and the GTK app before running the widget tests in `tests/` with
-pytest. The tests construct widgets directly (the window, the file list and
-rows, the number entry) without showing them; on a display-less machine wrap
-the command with `xvfb-run`.
+the core and the GTK app before running the tests in `tests/` with pytest.
+Every custom widget in `src/` has its own module and Blueprint template with a
+matching `test_*.py` — the empty state, artwork view, sidebar, track details
+form, file list and rows, number entry, preferences dialog, and window — next
+to model tests for `DiscographeeFile`, `FileInfo`, artwork lookup, and
+settings. The tests construct widgets directly without showing them; on a
+display-less machine wrap the command with `xvfb-run`.
 
 ## Build and install
 

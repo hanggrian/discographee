@@ -64,6 +64,20 @@ final class TrackFileTests: XCTestCase {
         XCTAssertEqual(reloaded.tagValue(.lyrics), "First line")
     }
 
+    func testSaveTrimsTextFieldsButNotLyrics() throws {
+        let file = makeFile()
+        file.setTagValue(.title, "  Snow  ")
+        file.setTagValue(.trackNumber, "  7  ")
+        file.setTagValue(.lyrics, "  First line  ")
+
+        XCTAssertNil(file.save())
+
+        let reloaded = TrackFile(url: file.url)
+        XCTAssertEqual(reloaded.tagValue(.title), "Snow")
+        XCTAssertEqual(reloaded.tagValue(.trackNumber), "7")
+        XCTAssertEqual(reloaded.tagValue(.lyrics), "  First line  ")
+    }
+
     func testReadsMetadataFieldsInGTKOrder() {
         XCTAssertEqual(
             TrackFile.metadataFields.map(\.title),

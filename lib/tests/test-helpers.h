@@ -100,6 +100,22 @@ static inline void test_write_wav(
     g_byte_array_unref(data);
 }
 
+/// Writes a short MPEG-1 Layer III stream (stereo, 44.1 kHz, 128 kbps)
+static inline void test_write_mp3(const char *path) {
+    const guint32 frame_length = 144 * 128000 / 44100;
+    const guint32 frame_count = 3;
+    GByteArray *data = g_byte_array_new();
+    for (guint32 frame = 0; frame < frame_count; frame++) {
+        guint8 header[] = {0xFF, 0xFB, 0x90, 0x00};
+        g_byte_array_append(data, header, sizeof header);
+        guint offset = data->len;
+        g_byte_array_set_size(data, data->len + frame_length - 4);
+        memset(data->data + offset, 0, frame_length - 4);
+    }
+    test_write_bytes(path, data->data, data->len);
+    g_byte_array_unref(data);
+}
+
 static inline json_t *test_parse_json(char *text) {
     g_assert_nonnull(text);
     json_t *root = json_loads(text, 0, NULL);

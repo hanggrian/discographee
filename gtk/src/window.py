@@ -14,12 +14,14 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_GRESOURCE_PATH  # noqa: E402
 from .artwork import find_artwork  # noqa: E402
-from .fileinfo import FileInfo, format_duration  # noqa: E402
-from .filelist import FILENAME_FIELD, LYRICS_FIELD
-from .filelist import DiscographeeFileList  # noqa: F401
+
+# Register the custom widget GTypes used by the window template
+from .emptystate import DiscographeeEmptyState  # noqa: E402, F401
 from .musicbrainz import run_cover_download_search, run_lookup, run_release_search  # noqa: E402
-from .numberentry import NumberEntryRow  # noqa: E402
-from .settings import COVER_ART_SIZES, cover_art_size_index, get_settings  # noqa: E402
+from .preferences import DiscographeePreferencesDialog  # noqa: E402
+from .settings import get_settings  # noqa: E402
+from .sidebar import DiscographeeSidebar  # noqa: E402, F401
+from .trackdetails import DiscographeeTrackDetails  # noqa: E402, F401
 
 AUDIO_MIMES = (
     'application/ogg',
@@ -43,21 +45,6 @@ AUDIO_MIMES = (
     'video/x-wmv',
 )
 
-METADATA_TAGS = (
-    (gettext('Title'), 'title'),
-    (gettext('Artist'), 'artist'),
-    (gettext('Album'), 'album'),
-    (gettext('Album artist'), 'albumartist'),
-    (gettext('Genre'), 'genre'),
-    (gettext('Release date'), 'date'),
-)
-
-NUMBER_TAGS = (
-    (gettext('Number'), 'tracknumber'),
-    (gettext('Total'), 'tracktotal'),
-    (gettext('Disc'), 'discnumber'),
-)
-
 
 @Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/window.ui')
 class DiscographeeWindow(Adw.ApplicationWindow):
@@ -66,33 +53,16 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     container_stack = Gtk.Template.Child()
     no_file = Gtk.Template.Child()
     no_file_status = Gtk.Template.Child()
-    open_folder_button = Gtk.Template.Child()
     split_view = Gtk.Template.Child()
-    file_list = Gtk.Template.Child()
     toast_overlay = Gtk.Template.Child()
     search_button = Gtk.Template.Child()
-    search_entry = Gtk.Template.Child()
     delete_button = Gtk.Template.Child()
     sync_button = Gtk.Template.Child()
     save_button = Gtk.Template.Child()
     drop_highlight_revealer = Gtk.Template.Child()
-    filename_list = Gtk.Template.Child()
-    metadata_list = Gtk.Template.Child()
-    track_number_list = Gtk.Template.Child()
-    total_tracks_list = Gtk.Template.Child()
-    disc_number_list = Gtk.Template.Child()
-    lyrics_card = Gtk.Template.Child()
-    lyrics_view = Gtk.Template.Child()
-    file_info_channels = Gtk.Template.Child()
-    file_info_stream = Gtk.Template.Child()
-    file_info_quality = Gtk.Template.Child()
     window_title = Gtk.Template.Child()
-    album_art_stack = Gtk.Template.Child()
-    album_art_placeholder = Gtk.Template.Child()
-    artwork_placeholder_stack = Gtk.Template.Child()
-    album_art_download_icon = Gtk.Template.Child()
-    album_art_spinner = Gtk.Template.Child()
-    album_art_picture = Gtk.Template.Child()
+    sidebar = Gtk.Template.Child()
+    track_details = Gtk.Template.Child()
 
     def __init__(self, application, **kwargs):
         super().__init__(application=application, **kwargs)
@@ -102,30 +72,14 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.file_chooser = Gtk.FileDialog(modal=True)
         self.file_chooser.props.title = gettext('Open Folder')
         self.file_chooser.set_filters(None)
-        self._updating_metadata = False
 
+        self.file_list = self.sidebar.file_list
+        self.album_art = self.sidebar.album_art
         self.search_button.connect('notify::active', self.on_search_toggled)
-        self.search_entry.connect('search-changed', self.on_search_changed)
-        self.filename_row = Adw.EntryRow()
-        self.filename_row.set_title(gettext('Filename'))
-        self.filename_list.append(self.filename_row)
-
-        self._tag_rows = {FILENAME_FIELD: self.filename_row}
-        for label, field in METADATA_TAGS:
-            self._tag_rows[field] = self._add_metadata_row(self.metadata_list, label)
-
-        for listbox, (label, field) in zip(
-            (self.track_number_list, self.total_tracks_list, self.disc_number_list),
-            NUMBER_TAGS,
-        ):
-            row = NumberEntryRow()
-            row.set_title(label)
-            listbox.append(row)
-            self._tag_rows[field] = row
-
-        for field, row in self._tag_rows.items():
-            row.connect('notify::text', self.on_tag_changed, field)
-        self.lyrics_view.get_buffer().connect('changed', self.on_lyrics_changed)
+        self.sidebar.connect('search-mode-changed', self.on_search_mode_changed)
+        self.no_file_status.connect('open-folder', self.on_open_folder)
+        self.album_art.connect('download', self.download_artwork)
+        self.track_details.connect('modified', self.update_save_action)
 
         self._file_selection = self.file_list.get_model()
         self._file_selection.connect('notify::selected-item', self.update_file_info)
@@ -136,7 +90,6 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self._scan_token = 0
         self._sync_token = 0
         self._cover_token = 0
-        self._downloading_cover = False
         self.set_artwork_downloading(False)
         self.connect('destroy', self.on_destroy)
         self.update_container()
@@ -157,14 +110,7 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         drop_target.connect('drop', self.on_drop)
         self.add_controller(drop_target)
 
-    def _add_metadata_row(self, listbox, title):
-        row = Adw.EntryRow()
-        row.set_title(title)
-        listbox.append(row)
-        return row
-
-    @Gtk.Template.Callback()
-    def open_folder_from_empty_state(self, *args):
+    def on_open_folder(self, *args):
         self.show_file_chooser()
 
     @Gtk.Template.Callback()
@@ -238,57 +184,9 @@ class DiscographeeWindow(Adw.ApplicationWindow):
 
     def update_file_info(self, *args):
         file = self.current_file()
-
-        if file is None:
-            self._album_art_folder = None
-            self.album_art_stack.set_visible_child(self.album_art_placeholder)
-            self.album_art_picture.set_paintable(None)
-            self.window_title.set_title(gettext('Discographee'))
-            self.window_title.set_subtitle('')
-            self.window_title.set_tooltip_text(None)
-            self._updating_metadata = True
-            try:
-                for row in self._tag_rows.values():
-                    row.set_text('')
-                self.lyrics_view.get_buffer().set_text('')
-            finally:
-                self._updating_metadata = False
-            self.file_info_channels.set_label('')
-            self.file_info_stream.set_label('')
-            self.file_info_quality.set_visible(False)
-            self.update_save_action()
-            return
-
-        file.load_tags()
-        self._updating_metadata = True
-        try:
-            for field, row in self._tag_rows.items():
-                row.set_text(file.tag_value(field))
-            self.lyrics_view.get_buffer().set_text(file.tag_value(LYRICS_FIELD))
-        finally:
-            self._updating_metadata = False
-
+        self.track_details.set_file(file)
         self.update_album_art(file)
         self.update_window_title(file)
-
-        info = FileInfo(file.path)
-        duration = format_duration(info.length)
-        if info.channel_label and duration:
-            self.file_info_channels.set_label(f'{info.channel_label} ({duration})')
-        else:
-            self.file_info_channels.set_label(info.channel_label or '')
-
-        self.file_info_stream.set_label(info.stream_label or '')
-
-        for quality in ('low', 'high', 'max'):
-            self.file_info_quality.remove_css_class(f'quality-{quality}')
-        if info.quality is None:
-            self.file_info_quality.set_visible(False)
-        else:
-            self.file_info_quality.set_label(info.quality.value.upper())
-            self.file_info_quality.add_css_class(f'quality-{info.quality.value}')
-            self.file_info_quality.set_visible(True)
-
         self.update_save_action()
 
     def update_container(self, *args):
@@ -300,25 +198,6 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         if file is None and self.file_list.files.get_n_items() > 0:
             file = self.file_list.files.get_item(0)
         return file
-
-    def on_tag_changed(self, row, _pspec, field):
-        if self._updating_metadata:
-            return
-        file = self.current_file()
-        if file is None:
-            return
-        file.set_tag_value(field, row.get_text())
-        self.update_save_action()
-
-    def on_lyrics_changed(self, buffer):
-        if self._updating_metadata:
-            return
-        file = self.current_file()
-        if file is None:
-            return
-        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-        file.set_tag_value(LYRICS_FIELD, text)
-        self.update_save_action()
 
     def has_unsaved_changes(self):
         return any(
@@ -342,6 +221,11 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         self.window_title.set_tooltip_text(folder)
 
     def update_album_art(self, file):
+        if file is None:
+            self._album_art_folder = None
+            self.album_art.set_artwork(None)
+            return
+
         folder = dirname(file.path)
         if folder == self._album_art_folder:
             return
@@ -354,27 +238,15 @@ class DiscographeeWindow(Adw.ApplicationWindow):
                 texture = Gdk.Texture.new_from_filename(artwork_path)
             except GLib.Error:
                 texture = None
-
-        if texture is None:
-            self.album_art_picture.set_paintable(None)
-            self.album_art_stack.set_visible_child(self.album_art_placeholder)
-        else:
-            self.album_art_picture.set_paintable(texture)
-            self.album_art_stack.set_visible_child(self.album_art_picture)
+        self.album_art.set_artwork(texture)
 
     def set_artwork_downloading(self, downloading):
-        self._downloading_cover = downloading
-        self.album_art_placeholder.set_sensitive(not downloading)
-        if downloading:
-            self.artwork_placeholder_stack.set_visible_child(self.album_art_spinner)
-        else:
-            self.artwork_placeholder_stack.set_visible_child(self.album_art_download_icon)
+        self.album_art.set_downloading(downloading)
 
-    @Gtk.Template.Callback()
     def download_artwork(self, *args):
-        if self._downloading_cover or self.current_file() is None:
+        if self.album_art.is_downloading or self.current_file() is None:
             return
-        if self.album_art_stack.get_visible_child() is not self.album_art_placeholder:
+        if self.album_art.has_artwork():
             return
 
         file = self.current_file()
@@ -754,11 +626,11 @@ class DiscographeeWindow(Adw.ApplicationWindow):
         return True
 
     def on_search_toggled(self, button, *args):
-        if not button.get_active():
-            self.search_entry.set_text('')
+        self.sidebar.set_search_mode(button.get_active())
 
-    def on_search_changed(self, entry):
-        self.file_list.set_search_text(entry.get_text())
+    def on_search_mode_changed(self, sidebar, enabled):
+        if self.search_button.get_active() != enabled:
+            self.search_button.set_active(enabled)
 
     @Gtk.Template.Callback()
     def show_sidebar(self, *args):
@@ -767,39 +639,3 @@ class DiscographeeWindow(Adw.ApplicationWindow):
     @Gtk.Template.Callback()
     def hide_sidebar(self, *args):
         self.split_view.set_show_sidebar(False)
-
-
-@Gtk.Template(resource_path=f'{APP_GRESOURCE_PATH}/ui/preferences.ui')
-class DiscographeePreferencesDialog(Adw.PreferencesDialog):
-    __gtype_name__ = 'DiscographeePreferencesDialog'
-
-    short_release_date_check = Gtk.Template.Child()
-    cover_size_combo = Gtk.Template.Child()
-
-    def __init__(self):
-        super().__init__()
-        self.settings = get_settings()
-        self.settings.bind(
-            'short-release-date',
-            self.short_release_date_check,
-            'active',
-            Gio.SettingsBindFlags.DEFAULT,
-        )
-        self.cover_size_combo.set_selected(
-            cover_art_size_index(self.settings.get_string('cover-art-size')),
-        )
-        self.cover_size_combo.connect('notify::selected', self.on_cover_size_changed)
-        self.settings.connect(
-            'changed::cover-art-size',
-            self.on_cover_size_setting_changed,
-        )
-
-    def on_cover_size_changed(self, combo, _pspec):
-        index = combo.get_selected()
-        if 0 <= index < len(COVER_ART_SIZES):
-            self.settings.set_string('cover-art-size', COVER_ART_SIZES[index])
-
-    def on_cover_size_setting_changed(self, settings, key):
-        index = cover_art_size_index(settings.get_string(key))
-        if self.cover_size_combo.get_selected() != index:
-            self.cover_size_combo.set_selected(index)

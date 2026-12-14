@@ -13,13 +13,13 @@ RESET := \033[0m
 
 define build_lib_gtk
 @printf "$(YELLOW)Building lib...$(RESET)\n"
-if [ -d shared/output ]; then \
-	meson setup --reconfigure --prefix=$(PREFIX) shared shared/output; \
+if [ -d lib/output ]; then \
+	meson setup --reconfigure --prefix=$(PREFIX) lib lib/output; \
 else \
-	meson setup --prefix=$(PREFIX) shared shared/output; \
+	meson setup --prefix=$(PREFIX) lib lib/output; \
 fi
-meson compile -C shared/output
-meson install -C shared/output
+meson compile -C lib/output
+meson install -C lib/output
 endef
 
 define build_app_gtk
@@ -56,14 +56,14 @@ define build_lib_macos
 @printf "$(YELLOW)Building lib...$(RESET)\n"
 MACOS_DEPS="$(MACOS_DEPS)" MACOS_DEPLOYMENT_TARGET="$(MACOS_DEPLOYMENT_TARGET)" \
 	macos/build-deps.sh
-if [ -d shared/output-macos ]; then \
+if [ -d lib/output-macos ]; then \
 	PATH="/opt/homebrew/bin:$$PATH" \
 	PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
 	meson setup --reconfigure \
 		-Ddefault_library=static -Dtests=disabled \
 		-Dc_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
 		-Dcpp_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
-		shared shared/output-macos; \
+		lib lib/output-macos; \
 else \
 	PATH="/opt/homebrew/bin:$$PATH" \
 	PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
@@ -71,10 +71,10 @@ else \
 		-Ddefault_library=static -Dtests=disabled \
 		-Dc_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
 		-Dcpp_args=-mmacosx-version-min=$(MACOS_DEPLOYMENT_TARGET) \
-		shared shared/output-macos; \
+		lib lib/output-macos; \
 fi
 PKG_CONFIG_PATH="$(MACOS_DEPS)/lib/pkgconfig:$${PKG_CONFIG_PATH:-}" \
-	meson compile -C shared/output-macos
+	meson compile -C lib/output-macos
 endef
 
 define build_app_macos
@@ -92,7 +92,7 @@ define test_gtk
 $(build_lib_gtk)
 $(build_app_gtk)
 cd gtk && env \
-	DISCOGRAPHEE_CORE_LIB="$(CURDIR)/shared/output/src/libdiscographee-core.so" \
+	DISCOGRAPHEE_CORE_LIB="$(CURDIR)/lib/output/src/libdiscographee-core.so" \
 	DISCOGRAPHEE_GRESOURCE="$(CURDIR)/gtk/output/src/discographee.gresource" \
 	GSETTINGS_SCHEMA_DIR="$(CURDIR)/gtk/output/src" \
 	$(GTK_PYTHON) -m pytest tests
@@ -132,7 +132,7 @@ endif
 
 clean:
 	@printf "$(YELLOW)Cleaning...$(RESET)\n"
-	rm -rf gtk/output shared/output shared/output-macos macos/output $(PREFIX)
+	rm -rf gtk/output lib/output lib/output-macos macos/output $(PREFIX)
 
 build-core:
 	$(build_lib_recipe)
@@ -154,8 +154,8 @@ run: build
 
 test-core:
 	@printf "$(YELLOW)Testing lib...$(RESET)\n"
-	meson setup --prefix=$(PREFIX) shared shared/output
-	meson test -C shared/output --print-errorlogs
+	meson setup --prefix=$(PREFIX) lib lib/output
+	meson test -C lib/output --print-errorlogs
 
 test: test-core
 	@printf "$(YELLOW)Testing app...$(RESET)\n"

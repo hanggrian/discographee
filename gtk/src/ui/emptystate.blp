@@ -1,0 +1,27 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeeEmptyState: Adw.Bin {
+  hexpand: true;
+  vexpand: true;
+
+  Adw.StatusPage status_page {
+    title: _("Discographee");
+    description: _("Open or drag in an album folder to edit its metadata.");
+
+    styles [
+      "nofiles",
+    ]
+
+    child: Button open_folder_button {
+      label: _("Open Folder");
+      halign: center;
+      clicked => $on_open_folder_clicked();
+
+      styles [
+        "suggested-action",
+        "pill",
+      ]
+    };
+  }
+}

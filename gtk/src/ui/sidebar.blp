@@ -1,0 +1,30 @@
+using Gtk 4.0;
+
+template $DiscographeeSidebar: Box {
+  orientation: vertical;
+  vexpand: true;
+
+  SearchBar search_bar {
+    SearchEntry search_entry {
+      hexpand: true;
+      placeholder-text: _("Search by file name");
+    }
+  }
+
+  $DiscographeeArtworkView album_art {}
+
+  ScrolledWindow sidebar_scroll {
+    hscrollbar-policy: never;
+    vexpand: true;
+    min-content-width: 300;
+    max-content-width: 400;
+
+    $DiscographeeFileList file_list {
+      tab-behavior: item;
+
+      styles [
+        "navigation-sidebar",
+      ]
+    }
+  }
+}

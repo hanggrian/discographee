@@ -1,0 +1,148 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $DiscographeeTrackDetails: ScrolledWindow {
+  hscrollbar-policy: never;
+  vexpand: true;
+
+  Adw.Clamp {
+    maximum-size: 576;
+
+    Box {
+      orientation: vertical;
+      spacing: 24;
+      vexpand: true;
+      margin-top: 36;
+      margin-bottom: 24;
+      margin-start: 12;
+      margin-end: 12;
+
+      Box file_info_bar {
+        orientation: horizontal;
+        spacing: 12;
+
+        Label file_info_channels {
+          label: _("");
+          xalign: 0;
+          hexpand: true;
+          ellipsize: end;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Box file_info_right {
+          orientation: horizontal;
+          spacing: 6;
+
+          Label file_info_stream {
+            label: _("");
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+
+          Label file_info_quality {
+            label: _("");
+            valign: center;
+
+            styles [
+              "quality-chip",
+            ]
+          }
+        }
+      }
+
+      ListBox filename_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+      }
+
+      ListBox metadata_list {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+      }
+
+      Box number_box {
+        orientation: horizontal;
+        spacing: 12;
+        homogeneous: true;
+
+        ListBox track_number_list {
+          hexpand: true;
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+
+        ListBox total_tracks_list {
+          hexpand: true;
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+
+        ListBox disc_number_list {
+          hexpand: true;
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      Box lyrics_card {
+        orientation: vertical;
+        spacing: 6;
+        vexpand: true;
+        height-request: 240;
+
+        styles [
+          "lyrics-card",
+        ]
+
+        Label lyrics_label {
+          label: _("Lyrics");
+          xalign: 0;
+          margin-top: 12;
+          margin-start: 12;
+          margin-end: 12;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        ScrolledWindow lyrics_scroll {
+          hscrollbar-policy: never;
+          vexpand: true;
+
+          TextView lyrics_view {
+            wrap-mode: word;
+            accepts-tab: false;
+            top-margin: 6;
+            bottom-margin: 12;
+            left-margin: 12;
+            right-margin: 12;
+          }
+        }
+      }
+    }
+  }
+}

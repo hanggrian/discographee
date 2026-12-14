@@ -18,8 +18,12 @@ conf.set('localedir', join_paths(get_option('prefix'), get_option('localedir')))
 
 blueprints = custom_target('blueprints',
   input: files(
+    'ui/artworkview.blp',
+    'ui/emptystate.blp',
     'ui/filelistitem.blp',
     'ui/preferences.blp',
+    'ui/sidebar.blp',
+    'ui/trackdetails.blp',
     'ui/window.blp',
   ),
   output: '.',
@@ -76,14 +80,21 @@ configure_file(
 discographee_sources = [
   '__init__.py',
   'artwork.py',
+  'artworkview.py',
   'core.py',
+  'emptystate.py',
+  'file.py',
   'fileinfo.py',
   'filelist.py',
+  'filelistitem.py',
   'main.py',
   'musicbrainz.py',
   'numberentry.py',
+  'preferences.py',
   'settings.py',
+  'sidebar.py',
   'tags.py',
+  'trackdetails.py',
   'window.py',
 ]
 

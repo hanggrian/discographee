@@ -2,7 +2,7 @@
 
 
 def test_cover_size_default_and_selection():
-    from discographee.window import DiscographeePreferencesDialog
+    from discographee.preferences import DiscographeePreferencesDialog
 
     dialog = DiscographeePreferencesDialog()
     try:

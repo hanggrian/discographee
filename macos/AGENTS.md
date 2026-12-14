@@ -82,10 +82,10 @@ access for MusicBrainz and Cover Art Archive requests.
 
 ## Shared core
 
-The app links the C core library in `../shared/` for tag reading and writing,
+The app links the C core library in `../lib/` for tag reading and writing,
 saving and renaming, stream information, sidecar lyrics, and MusicBrainz
 requests, mirroring the GTK front end. `make build` compiles it as a static
-library into `shared/output-macos/` before `xcodebuild` runs, and the Swift app
+library into `lib/output-macos/` before `xcodebuild` runs, and the Swift app
 reaches it through `Discographee/Discographee-Bridging-Header.h` and the `Core`
 bridge. TagLib and jansson are built from pinned sources by
 `macos/build-deps.sh` into `macos/output/deps/` (static, deployment target
