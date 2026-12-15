@@ -7,7 +7,7 @@ section: sound
 priority: optional
 maintainer: Hendra Anggrian
 description: GTK application for browsing music discographies
-homepage: https://github.com/hanggrian/discographee
+homepage: https://github.com/hanggrian/discographee/
 license: Apache-2.0
 
 scripts:

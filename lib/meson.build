@@ -1,11 +1,13 @@
-project('discographee-core',
-        ['c', 'cpp'],
-          version: '0.1.0',
-    meson_version: '>= 0.60.0',
-  default_options: [ 'warning_level=2',
-                     'c_std=c11',
-                     'cpp_std=c++17',
-                   ],
+project(
+  'discographee-core',
+  ['c', 'cpp'],
+  version: '0.1.0',
+  meson_version: '>= 0.60.0',
+  default_options: [
+    'warning_level=2',
+    'c_std=c11',
+    'cpp_std=c++17',
+  ],
 )
 
 taglib = dependency('taglib')

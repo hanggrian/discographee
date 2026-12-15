@@ -14,7 +14,7 @@
 
 #include "common.h"
 
-#define USER_AGENT "Discographee/0.1.0 ( https://github.com/hanggrian/discographee )"
+#define USER_AGENT "Discographee/0.1.0 ( https://github.com/hanggrian/discographee/ )"
 #define API_URL "https://musicbrainz.org/ws/2"
 #define REQUEST_TIMEOUT_SECONDS 15L
 #define MAX_ATTEMPTS 5

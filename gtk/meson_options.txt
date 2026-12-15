@@ -1,5 +1,6 @@
-option('devel',
-       type: 'boolean',
-       value: false,
-       description: 'Install with a separate application ID for development',
+option(
+  'devel',
+  type: 'boolean',
+  value: false,
+  description: 'Install with a separate application ID for development',
 )

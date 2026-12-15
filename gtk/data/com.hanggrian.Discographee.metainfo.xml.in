@@ -17,8 +17,8 @@
 
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>
 
-  <url type="homepage">https://github.com/hanggrian/discographee</url>
-  <url type="bugtracker">https://github.com/hanggrian/discographee/issues</url>
+  <url type="homepage">https://hanggrian.github.io/discographee/</url>
+  <url type="bugtracker">https://github.com/hanggrian/discographee/issues/</url>
 
   <content_rating type="oars-1.1"/>
 

@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 
 [tool.poe.tasks]
 lint1 = "pylint src/ tests/"
-lint2 = "stylebook ../.github/ *.toml"
+lint2 = "stylebook ../.github/ ../packaging/ *.toml"
 lint.parallel = ["lint1", "lint2"]
 test = "pytest tests/"
 
@@ -13,10 +13,10 @@ test = "pytest tests/"
 dev = [
   "poethepoet",
   # lint
-  "pylint==4.0.4",
+  "pylint==4.2.0",
   "rulebook-pylint==0.2",
   "regex",
-  "stylebook==0.2",
+  "stylebook[taplo,yamllint]==0.3.2",
   # test
   "pytest",
 ]

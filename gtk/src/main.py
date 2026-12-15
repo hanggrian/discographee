@@ -74,9 +74,9 @@ class Application(Adw.Application):
             developer_name='Hendra Anggrian',
             developers=['Hendra Anggrian https://github.com/hanggrian'],
             license_type=Gtk.License.APACHE_2_0,
-            issue_url='https://github.com/hanggrian/discographee/issues',
+            issue_url='https://github.com/hanggrian/discographee/issues/',
             version=self.version + (' (dev)' if self.devel else ''),
-            website='https://github.com/hanggrian/discographee',
+            website='https://hanggrian.github.io/discographee/',
         ).present(self.props.active_window)
 
     def on_quit_action(self, *args):

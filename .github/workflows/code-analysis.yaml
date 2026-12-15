@@ -8,10 +8,30 @@ concurrency:
 
 jobs:
   run-lint:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
 
     - uses: ./.github/actions/setup-workspace
 
     - run: cd gtk && uv run poe lint
+
+  test-library:
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: ./.github/actions/setup-workspace
+
+    - run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential \
+          pkg-config \
+          ninja-build \
+          meson \
+          libtag1-dev \
+          libcurl4-openssl-dev \
+          libjansson-dev \
+          libglib2.0-dev
+        uv run --with meson --with ninja make test-core

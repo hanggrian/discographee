@@ -5,8 +5,8 @@ enum AppInfo {
     static let summary = "Sync album metadata"
     static let description = "Discographee is a simple app for browsing music discographies."
     static let copyright = "Copyright © 2026 Hendra Anggrian"
-    static let website = URL(string: "https://github.com/hanggrian/discographee")!
-    static let issues = URL(string: "https://github.com/hanggrian/discographee/issues")!
+    static let website = URL(string: "https://hanggrian.github.io/discographee/")!
+    static let issues = URL(string: "https://github.com/hanggrian/discographee/issues/")!
 
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
