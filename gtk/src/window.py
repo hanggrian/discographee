@@ -1,5 +1,5 @@
 from gettext import gettext, ngettext
-from os import listdir
+from os import walk
 from os.path import basename, dirname, isdir, isfile, join
 from threading import Thread
 
@@ -145,24 +145,35 @@ class DiscographeeWindow(Adw.ApplicationWindow):
 
     def start_folder_scan(self, roots, replace=False):
         token = self._scan_token
-        Thread(target=self.scan_folders, args=(roots, token, replace), daemon=True).start()
+        include_subfolders = get_settings().get_boolean('include-subfolders')
+        Thread(
+            target=self.scan_folders,
+            args=(roots, token, replace, include_subfolders),
+            daemon=True,
+        ).start()
 
-    def scan_folders(self, roots, token, replace=False):
+    def scan_folders(self, roots, token, replace=False, include_subfolders=False):
         paths = []
         for root in roots:
-            try:
-                filenames = sorted(listdir(root))
-            except OSError:
-                continue
-            for filename in filenames:
-                if filename.startswith('.'):
-                    continue
-                path = join(root, filename)
-                if not isfile(path):
-                    continue
-                content_type, _uncertain = Gio.content_type_guess(path, None)
-                if content_type in AUDIO_MIMES:
-                    paths.append(path)
+            for directory, subdirectories, filenames in walk(root):
+                if include_subfolders:
+                    visible_subdirectories = []
+                    for name in subdirectories:
+                        if not name.startswith('.'):
+                            visible_subdirectories.append(name)
+                    subdirectories[:] = sorted(visible_subdirectories)
+                else:
+                    subdirectories.clear()
+
+                for filename in sorted(filenames):
+                    if filename.startswith('.'):
+                        continue
+                    path = join(directory, filename)
+                    if not isfile(path):
+                        continue
+                    content_type, _uncertain = Gio.content_type_guess(path, None)
+                    if content_type in AUDIO_MIMES:
+                        paths.append(path)
         GLib.idle_add(self.on_folders_scanned, paths, token, replace)
 
     def on_folders_scanned(self, paths, token, replace=False):

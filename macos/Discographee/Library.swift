@@ -94,7 +94,14 @@ final class Library: ObservableObject {
         guard folder.isDirectory else { return }
 
         // Only replace the current list if the folder contains audio
-        let urls = Self.audioFiles(in: folder)
+        let urls =
+            Self.audioFiles(
+                in: folder,
+                includeSubfolders:
+                    UserDefaults.standard.bool(
+                        forKey: SettingsKeys.includeSubfolders,
+                    ),
+            )
         guard !urls.isEmpty else {
             showToast("No audio files found")
             return
@@ -213,11 +220,12 @@ final class Library: ObservableObject {
     private func startLookup(entity: String, mbid: String) {
         isSyncing = true
         Task {
-            let data = await Task.detached {
-                entity == "release"
-                    ? Core.lookupRelease(mbid)
-                    : Core.lookupRecording(mbid)
-            }.value
+            let data =
+                await Task.detached {
+                    entity == "release"
+                        ? Core.lookupRelease(mbid)
+                        : Core.lookupRecording(mbid)
+                }.value
             finishSync(entity: entity, data: data)
         }
     }
@@ -225,9 +233,10 @@ final class Library: ObservableObject {
     private func startSearch(artist: String, album: String) {
         isSyncing = true
         Task {
-            let results = await Task.detached {
-                Core.searchReleases(artist: artist, album: album)
-            }.value
+            let results =
+                await Task.detached {
+                    Core.searchReleases(artist: artist, album: album)
+                }.value
             guard let mbid = results.first?["id"] as? String else {
                 isSyncing = false
                 dialog = .noMusicBrainzID
@@ -488,18 +497,30 @@ final class Library: ObservableObject {
             }
     }
 
-    private static func audioFiles(in folder: URL) -> [URL] {
-        let contents =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles],
-            )) ?? []
+    private static func audioFiles(in folder: URL, includeSubfolders: Bool) -> [URL] {
+        let fileManager = FileManager.default
+        let contents: [URL]
+        if includeSubfolders {
+            contents =
+                fileManager.enumerator(
+                    at: folder,
+                    includingPropertiesForKeys: [.isRegularFileKey],
+                    options: [.skipsHiddenFiles],
+                )?.allObjects.compactMap { $0 as? URL } ?? []
+        } else {
+            contents =
+                (try? fileManager.contentsOfDirectory(
+                    at: folder,
+                    includingPropertiesForKeys: [.isRegularFileKey],
+                    options: [.skipsHiddenFiles],
+                )) ?? []
+        }
         return contents
-            .filter { audioExtensions.contains($0.pathExtension.lowercased()) }
-            .sorted {
-                $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) ==
-                    .orderedAscending
+            .filter {
+                audioExtensions.contains($0.pathExtension.lowercased())
+                    && (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+            }.sorted {
+                $0.path.localizedStandardCompare($1.path) == .orderedAscending
             }
     }
 }

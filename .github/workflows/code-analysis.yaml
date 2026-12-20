@@ -34,4 +34,5 @@ jobs:
           libcurl4-openssl-dev \
           libjansson-dev \
           libglib2.0-dev
+
         uv run --with meson --with ninja make test-core

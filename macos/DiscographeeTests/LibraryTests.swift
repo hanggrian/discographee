@@ -9,10 +9,12 @@ final class LibraryTests: XCTestCase {
         super.setUp()
         folder = TestSupport.makeTemporaryFolder()
         library = Library()
+        UserDefaults.standard.set(false, forKey: SettingsKeys.includeSubfolders)
     }
 
     override func tearDown() {
         TestSupport.removeTemporaryFolder(folder)
+        UserDefaults.standard.removeObject(forKey: SettingsKeys.includeSubfolders)
         library = nil
         super.tearDown()
     }
@@ -37,6 +39,23 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.files.map(\.displayName), ["01 - Snow", "02 - Oakwood"])
         XCTAssertIdentical(library.selectedFile, library.files[0])
         XCTAssertEqual(library.toast?.message, "Opened 2 files")
+    }
+
+    func testOpenFolderIncludesSubfoldersWhenSettingEnabled() throws {
+        let subfolder = folder.appendingPathComponent("Disc 2", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: subfolder,
+            withIntermediateDirectories: true,
+        )
+        TestSupport.addFiles(["01 - Snow.mp3"], to: folder)
+        TestSupport.addFiles(["02 - Oakwood.mp3"], to: subfolder)
+
+        library.open(folder)
+        XCTAssertEqual(library.files.map(\.displayName), ["01 - Snow"])
+
+        UserDefaults.standard.set(true, forKey: SettingsKeys.includeSubfolders)
+        library.open(folder)
+        XCTAssertEqual(library.files.map(\.displayName), ["01 - Snow", "02 - Oakwood"])
     }
 
     func testIgnoresFoldersWithoutAudioFiles() {

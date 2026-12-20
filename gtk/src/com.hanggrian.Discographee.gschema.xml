@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="com.hanggrian.Discographee" path="/com/hanggrian/Discographee/">
+    <key name="include-subfolders" type="b">
+      <default>false</default>
+      <summary>Include subfolders</summary>
+      <description>When opening a folder, include files from its subfolders</description>
+    </key>
     <key name="short-release-date" type="b">
       <default>false</default>
       <summary>Short release date</summary>

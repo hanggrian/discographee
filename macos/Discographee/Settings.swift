@@ -1,6 +1,7 @@
 import Foundation
 
 enum SettingsKeys {
+    static let includeSubfolders = "includeSubfolders"
     static let shortReleaseDate = "shortReleaseDate"
     static let coverArtSize = "coverArtSize"
 }

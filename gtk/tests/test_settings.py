@@ -24,5 +24,7 @@ def test_get_settings_uses_application_schema():
     schema = settings.props.settings_schema
 
     assert schema.get_id() == SETTINGS_ID
+    assert 'include-subfolders' in schema.list_keys()
     assert 'short-release-date' in schema.list_keys()
     assert 'cover-art-size' in schema.list_keys()
+    assert settings.get_boolean('include-subfolders') is False

@@ -13,11 +13,13 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testStoredKeysMatchGTKSettings() {
+        XCTAssertEqual(SettingsKeys.includeSubfolders, "includeSubfolders")
         XCTAssertEqual(SettingsKeys.shortReleaseDate, "shortReleaseDate")
         XCTAssertEqual(SettingsKeys.coverArtSize, "coverArtSize")
     }
 
     func testUsesFixed420PointWidth() {
+        UserDefaults.standard.removeObject(forKey: SettingsKeys.includeSubfolders)
         UserDefaults.standard.removeObject(forKey: SettingsKeys.shortReleaseDate)
         UserDefaults.standard.removeObject(forKey: SettingsKeys.coverArtSize)
 
@@ -28,9 +30,11 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testStoredValuesDoNotBreakLayout() {
+        UserDefaults.standard.set(true, forKey: SettingsKeys.includeSubfolders)
         UserDefaults.standard.set(true, forKey: SettingsKeys.shortReleaseDate)
         UserDefaults.standard.set(CoverArtSize.px500.rawValue, forKey: SettingsKeys.coverArtSize)
         defer {
+            UserDefaults.standard.removeObject(forKey: SettingsKeys.includeSubfolders)
             UserDefaults.standard.removeObject(forKey: SettingsKeys.shortReleaseDate)
             UserDefaults.standard.removeObject(forKey: SettingsKeys.coverArtSize)
         }

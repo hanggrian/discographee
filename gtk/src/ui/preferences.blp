@@ -4,6 +4,21 @@ using Adw 1;
 template $DiscographeePreferencesDialog: Adw.PreferencesDialog {
   Adw.PreferencesPage {
     Adw.PreferencesGroup {
+      title: _("General");
+
+      Adw.ActionRow {
+        title: _("Include subfolders");
+        subtitle: _("When opening a folder, include files from its subfolders");
+        activatable-widget: include_subfolders_check;
+
+        [suffix]
+        CheckButton include_subfolders_check {
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("Metadata");
 
       Adw.ActionRow {

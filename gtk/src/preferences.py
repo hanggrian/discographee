@@ -16,12 +16,19 @@ from .settings import COVER_ART_SIZES, cover_art_size_index, get_settings
 class DiscographeePreferencesDialog(Adw.PreferencesDialog):
     __gtype_name__ = 'DiscographeePreferencesDialog'
 
+    include_subfolders_check = Gtk.Template.Child()
     short_release_date_check = Gtk.Template.Child()
     cover_size_combo = Gtk.Template.Child()
 
     def __init__(self):
         super().__init__()
         self.settings = get_settings()
+        self.settings.bind(
+            'include-subfolders',
+            self.include_subfolders_check,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT,
+        )
         self.settings.bind(
             'short-release-date',
             self.short_release_date_check,

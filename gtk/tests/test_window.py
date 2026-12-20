@@ -86,6 +86,52 @@ def test_search_filters_window_file_list(window, monkeypatch):
     assert window.file_list.filter_model.get_item(0).name == 'Track 2.flac'
 
 
+def test_folder_scan_includes_subfolders_when_setting_enabled(
+    window,
+    monkeypatch,
+    tmp_path,
+    request,
+):
+    import discographee.window as window_module  # pylint: disable=import-outside-toplevel
+    from discographee.settings import get_settings  # pylint: disable=import-outside-toplevel
+
+    class SynchronousThread:
+        def __init__(self, target, args, daemon):
+            self.target = target
+            self.args = args
+            self.daemon = daemon
+
+        def start(self):
+            self.target(*self.args)
+
+    _patch_core(monkeypatch)
+    monkeypatch.setattr(window_module, 'Thread', SynchronousThread)
+    monkeypatch.setattr(
+        window_module.GLib,
+        'idle_add',
+        lambda callback, *args: callback(*args),
+    )
+    (tmp_path / 'Disc 2').mkdir()
+    (tmp_path / '01 - Snow.mp3').touch()
+    (tmp_path / 'Disc 2' / '02 - Oakwood.mp3').touch()
+
+    settings = get_settings()
+    settings.set_boolean('include-subfolders', False)
+    request.addfinalizer(lambda: settings.set_boolean('include-subfolders', False))
+
+    window.start_folder_scan([str(tmp_path)], replace=True)
+    assert window.file_list.files.get_n_items() == 1
+
+    settings.set_boolean('include-subfolders', True)
+    window.start_folder_scan([str(tmp_path)], replace=True)
+    count = window.file_list.files.get_n_items()
+    names = set()
+    for index in range(count):
+        names.add(window.file_list.files.get_item(index).name)
+    assert count == 2
+    assert names == {'01 - Snow.mp3', '02 - Oakwood.mp3'}
+
+
 def test_disabling_search_clears_query(window):
     window.sidebar.search_entry.set_text('query')
     window.search_button.set_active(True)
